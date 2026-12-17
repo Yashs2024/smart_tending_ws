@@ -1,4 +1,3 @@
-```markdown
 # Smart Robotic Machine-Tending Cell (ROS 2 Jazzy + Gazebo Harmonic)
 
 ![ROS 2](https://img.shields.io/badge/ROS_2-Jazzy_Jalisco-22314E?logo=ros&logoColor=white)
@@ -12,24 +11,33 @@ An autonomous 5-DOF robotic machine-tending workcell simulation built with **ROS
 
 ## Demo Video & Screenshots
 
-> **Media Instructions:** Drop your recordings and screenshots into `docs/media/` using the filenames below (or paste a YouTube/GitHub-hosted video link) to populate this section automatically.
+> **Media Setup:** Upload your screenshots and recording into `docs/media/` (or drag and drop them directly into GitHub's web editor), then replace the placeholder lines below with the image tags.
 
 ### Full Cycle Demo Video
-<!-- Drag and drop your .mp4 directly into GitHub's README editor, or replace the link below with your YouTube/Drive demo URL -->
+*Placeholder — drag and drop your `.mp4` demo video here in GitHub's editor, or link a YouTube/Drive recording.*
+
+<!-- Uncomment after uploading docs/media/demo_thumbnail.png:
 [![Smart Tending Cell Demo](docs/media/demo_thumbnail.png)](https://github.com/Yashs2024/smart_tending_ws)
-*Click above to watch the full 3-part autonomous pick, machine-tend, inspect, and sort cycle.*
+-->
 
 ### Workcell & Vision Gallery
 
 | Gazebo Workcell Overview | Dual-Camera OpenCV HUD |
 | :---: | :---: |
-| ![Workcell Overview](docs/media/workcell_overview.png) | ![Dual Camera Vision](docs/media/dual_camera_hud.png) |
+| *Upload `docs/media/workcell_overview.png`* | *Upload `docs/media/dual_camera_hud.png`* |
 | *5-DOF arm, raised-pedestal tray, process fixture, navy conveyor & bins* | *CAM 1: Input tray localization \| CAM 2: Hole-count PASS/FAIL* |
 
 | Vertical-Plunge Parallel Grasp | Automated Sorting (Accept / Reject) |
 | :---: | :---: |
-| ![Parallel Grasp](docs/media/vertical_grasp.png) | ![Sorting Actuation](docs/media/sorting_bins.png) |
+| *Upload `docs/media/vertical_grasp.png`* | *Upload `docs/media/sorting_bins.png`* |
 | *Linear parallel-jaw gripper with notched rubber pads* | *1-hole PASS drops to Green Bin \| 2-hole FAIL pushed to Red Bin* |
+
+<!-- Once the screenshots are uploaded to docs/media/, replace the placeholder text cells above with:
+![Workcell Overview](docs/media/workcell_overview.png)
+![Dual Camera Vision](docs/media/dual_camera_hud.png)
+![Parallel Grasp](docs/media/vertical_grasp.png)
+![Sorting Actuation](docs/media/sorting_bins.png)
+-->
 
 ---
 
@@ -57,16 +65,19 @@ flowchart TB
     CAM2 --> BRIDGE
     BRIDGE --> VIS
 
-    VIS -- "/tending/input_part_pose<br/>/tending/input_part_count" --> SUP
-    VIS -- "/tending/inspection_result<br/>(PASS / FAIL / NONE)" --> SUP
+    VIS -->|"/tending/input_part_pose<br/>/tending/input_part_count"| SUP
+    VIS -->|"/tending/inspection_result<br/>(PASS / FAIL / NONE)"| SUP
 
-    SUP -- "FollowJointTrajectory<br/>(/arm_group_controller)" --> ARM
-    SUP -- "/gripper/cmd_pos<br/>/reject_pusher/cmd_pos" --> BRIDGE
-    SUP -- "/tending/attach & detach" --> BRIDGE
+    SUP -->|"FollowJointTrajectory<br/>(/arm_group_controller)"| ARM
+    SUP -->|"/gripper/cmd_pos<br/>/reject_pusher/cmd_pos"| BRIDGE
+    SUP -->|"/tending/attach and detach"| BRIDGE
     BRIDGE --> ARM
     BRIDGE --> PUSHER
     BRIDGE --> DJ
     SUP --> CSV
+```
+
+---
 
 ```
 
