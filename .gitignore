@@ -1,0 +1,17 @@
+# ROS 2 / colcon build artifacts (machine-specific paths)
+build/
+install/
+log/
+
+# Python & IDE
+__pycache__/
+*.py[cod]
+*.egg-info/
+.vscode/
+.idea/
+
+# Runtime logs & temp files
+cycle_log.csv
+*.log
+*.swp
+.DS_Store

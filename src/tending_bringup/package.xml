@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>tending_bringup</name>
+  <version>1.0.0</version>
+  <description>Smart Robotic Machine-Tending Cell - tending_bringup</description>
+  <maintainer email="yashsurve@example.com">Yash Surve</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

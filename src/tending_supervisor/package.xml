@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>tending_supervisor</name>
+  <version>1.0.0</version>
+  <description>Supervisory FSM, 5-DOF IK, interlocks, conveyor/pusher control, and CSV logging</description>
+  <maintainer email="yashsurve@example.com">Yash Surve</maintainer>
+  <license>Apache-2.0</license>
+  <depend>rclpy</depend>
+  <depend>geometry_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>std_srvs</depend>
+  <depend>control_msgs</depend>
+  <depend>trajectory_msgs</depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

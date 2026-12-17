@@ -1,0 +1,148 @@
+<?xml version="1.0" ?>
+<sdf version="1.8">
+  <world name="smart_tending_world">
+    <physics name="1ms" type="ignored"><max_step_size>0.001</max_step_size><real_time_factor>1.0</real_time_factor></physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors"><render_engine>ogre2</render_engine></plugin>
+    <plugin filename="gz-sim-contact-system" name="gz::sim::systems::Contact"/>
+
+    <light type="directional" name="lab_light">
+      <cast_shadows>true</cast_shadows><pose>1.0 0.5 3.5 0 0 0</pose>
+      <diffuse>0.95 0.95 0.95 1</diffuse><specular>0.25 0.25 0.25 1</specular><direction>-0.15 -0.1 -0.95</direction>
+    </light>
+
+    <model name="lab_floor">
+      <static>true</static><pose>0 0 -0.75 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><plane><normal>0 0 1</normal><size>12 12</size></plane></geometry></collision>
+        <visual name="vis"><geometry><plane><normal>0 0 1</normal><size>12 12</size></plane></geometry><material><ambient>0.35 0.36 0.38 1</ambient><diffuse>0.40 0.41 0.43 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="workcell_table">
+      <static>true</static>
+      <link name="table_link">
+        <collision name="top_col"><pose>0.10 -0.10 -0.02 0 0 0</pose><geometry><box><size>0.84 1.32 0.04</size></box></geometry></collision>
+        <visual name="baseboard"><pose>0.10 -0.10 -0.02 0 0 0</pose><geometry><box><size>0.84 1.32 0.04</size></box></geometry><material><ambient>0.88 0.89 0.90 1</ambient><diffuse>0.92 0.93 0.94 1</diffuse></material></visual>
+        <visual name="gantry_l"><pose>0.08 0.42 0.26 0 0 0</pose><geometry><box><size>0.03 0.03 0.52</size></box></geometry><material><ambient>0.70 0.72 0.75 1</ambient><diffuse>0.75 0.77 0.80 1</diffuse></material></visual>
+        <visual name="gantry_r"><pose>0.08 -0.62 0.26 0 0 0</pose><geometry><box><size>0.03 0.03 0.52</size></box></geometry><material><ambient>0.70 0.72 0.75 1</ambient><diffuse>0.75 0.77 0.80 1</diffuse></material></visual>
+        <visual name="gantry_top"><pose>0.08 -0.10 0.51 0 0 0</pose><geometry><box><size>0.03 1.08 0.03</size></box></geometry><material><ambient>0.70 0.72 0.75 1</ambient><diffuse>0.75 0.77 0.80 1</diffuse></material></visual>
+        <visual name="ctrl_box"><pose>0.26 0.34 0.025 0 0 0</pose><geometry><box><size>0.14 0.16 0.05</size></box></geometry><material><ambient>0.25 0.28 0.32 0.7</ambient><diffuse>0.30 0.34 0.38 0.7</diffuse></material></visual>
+        <visual name="estop_base"><pose>0.28 0.23 0.025 0 0 0</pose><geometry><box><size>0.055 0.055 0.05</size></box></geometry><material><ambient>0.95 0.75 0.05 1</ambient><diffuse>0.95 0.78 0.05 1</diffuse></material></visual>
+        <visual name="estop_btn"><pose>0.28 0.23 0.06 0 0 0</pose><geometry><cylinder><radius>0.018</radius><length>0.02</length></cylinder></geometry><material><ambient>0.85 0.08 0.08 1</ambient><diffuse>0.90 0.10 0.10 1</diffuse></material></visual>
+      </link>
+    </model>
+
+        <!-- GREEN INPUT TRAY WITH 3 RAISED PEDESTALS (r = 0.195m vertical-plunge arc) -->
+    <model name="input_tray">
+      <static>true</static><pose>0.03 0.20 0.0 0 0 0</pose>
+      <link name="tray_link">
+        <collision name="base_col"><pose>0 0 0.005 0 0 0</pose><geometry><box><size>0.22 0.18 0.01</size></box></geometry></collision>
+        <visual name="base_vis"><pose>0 0 0.005 0 0 0</pose><geometry><box><size>0.22 0.18 0.01</size></box></geometry><material><ambient>0.10 0.58 0.22 1</ambient><diffuse>0.12 0.66 0.26 1</diffuse></material></visual>
+        <!-- Raised Pedestal 1 -> world (-0.045, 0.190), top Z=0.020 -->
+        <collision name="ped1_c"><pose>-0.075 -0.010 0.015 0 0 0</pose><geometry><box><size>0.026 0.026 0.010</size></box></geometry></collision>
+        <visual name="ped1_v"><pose>-0.075 -0.010 0.015 0 0 0</pose><geometry><box><size>0.026 0.026 0.010</size></box></geometry><material><ambient>0.06 0.40 0.15 1</ambient><diffuse>0.08 0.48 0.18 1</diffuse></material></visual>
+        <!-- Raised Pedestal 2 -> world (0.030, 0.195), top Z=0.020 -->
+        <collision name="ped2_c"><pose>0.000 -0.005 0.015 0 0 0</pose><geometry><box><size>0.026 0.026 0.010</size></box></geometry></collision>
+        <visual name="ped2_v"><pose>0.000 -0.005 0.015 0 0 0</pose><geometry><box><size>0.026 0.026 0.010</size></box></geometry><material><ambient>0.06 0.40 0.15 1</ambient><diffuse>0.08 0.48 0.18 1</diffuse></material></visual>
+        <!-- Raised Pedestal 3 -> world (0.105, 0.170), top Z=0.020 -->
+        <collision name="ped3_c"><pose>0.075 -0.030 0.015 0 0 0</pose><geometry><box><size>0.026 0.026 0.010</size></box></geometry></collision>
+        <visual name="ped3_v"><pose>0.075 -0.030 0.015 0 0 0</pose><geometry><box><size>0.026 0.026 0.010</size></box></geometry><material><ambient>0.06 0.40 0.15 1</ambient><diffuse>0.08 0.48 0.18 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- ENLARGED PROCESS FIXTURE (150x150mm bed, wide 124x124mm clear gripping zone, 6mm low outer lip) -->
+    <model name="process_fixture">
+      <static>true</static><pose>-0.16 0.13 0.0 0 0 0</pose>
+      <link name="fixture_link">
+        <collision name="bed_col">
+          <pose>0 0 0.01 0 0 0</pose><geometry><box><size>0.15 0.15 0.02</size></box></geometry>
+          <surface><friction><ode><mu>2.0</mu><mu2>2.0</mu2></ode></friction></surface>
+        </collision>
+        <visual name="bed_vis"><pose>0 0 0.01 0 0 0</pose><geometry><box><size>0.15 0.15 0.02</size></box></geometry><material><ambient>0.22 0.24 0.28 1</ambient><diffuse>0.28 0.30 0.34 1</diffuse></material></visual>
+        <!-- Wide outer perimeter lip (6mm high) so gripper has full 45mm clearance around the part -->
+        <collision name="lip_f"><pose>0.070 0 0.023 0 0 0</pose><geometry><box><size>0.006 0.146 0.006</size></box></geometry></collision>
+        <visual name="lip_fv"><pose>0.070 0 0.023 0 0 0</pose><geometry><box><size>0.006 0.146 0.006</size></box></geometry><material><ambient>0.85 0.55 0.10 1</ambient><diffuse>0.90 0.60 0.12 1</diffuse></material></visual>
+        <collision name="lip_l"><pose>0 0.070 0.023 0 0 0</pose><geometry><box><size>0.146 0.006 0.006</size></box></geometry></collision>
+        <visual name="lip_lv"><pose>0 0.070 0.023 0 0 0</pose><geometry><box><size>0.146 0.006 0.006</size></box></geometry><material><ambient>0.85 0.55 0.10 1</ambient><diffuse>0.90 0.60 0.12 1</diffuse></material></visual>
+        <collision name="lip_r"><pose>0 -0.070 0.023 0 0 0</pose><geometry><box><size>0.146 0.006 0.006</size></box></geometry></collision>
+        <visual name="lip_rv"><pose>0 -0.070 0.023 0 0 0</pose><geometry><box><size>0.146 0.006 0.006</size></box></geometry><material><ambient>0.85 0.55 0.10 1</ambient><diffuse>0.90 0.60 0.12 1</diffuse></material></visual>
+        <visual name="arch"><pose>-0.068 0 0.068 0 0 0</pose><geometry><box><size>0.014 0.13 0.115</size></box></geometry><material><ambient>0.65 0.68 0.72 1</ambient><diffuse>0.72 0.75 0.78 1</diffuse></material></visual>
+        <visual name="timer_box"><pose>-0.058 0 0.100 0 0 0</pose><geometry><box><size>0.012 0.060 0.034</size></box></geometry><material><ambient>0.08 0.08 0.08 1</ambient><diffuse>0.10 0.10 0.10 1</diffuse></material></visual>
+        <visual name="timer_led"><pose>-0.051 0 0.100 0 0 0</pose><geometry><box><size>0.002 0.046 0.022</size></box></geometry><material><ambient>0.9 0.1 0.1 1</ambient><diffuse>0.9 0.1 0.1 1</diffuse><emissive>0.9 0.08 0.08 1</emissive></material></visual>
+      </link>
+    </model>
+
+    <!-- CONVEYOR BELT (Spans Y = +0.14 to Y = -0.44, top surface Z = 0.045m) -->
+    <model name="conveyor_belt">
+      <static>true</static><pose>0.21 -0.15 0.0225 0 0 0</pose>
+      <link name="belt_link">
+        <collision name="col"><geometry><box><size>0.095 0.58 0.045</size></box></geometry><surface><friction><ode><mu>0.05</mu><mu2>0.05</mu2></ode></friction></surface></collision>
+        <visual name="surf"><geometry><box><size>0.095 0.58 0.045</size></box></geometry><material><ambient>0.12 0.12 0.13 1</ambient><diffuse>0.16 0.16 0.18 1</diffuse></material></visual>
+        <visual name="rail_f"><pose>0.052 0 -0.005 0 0 0</pose><geometry><box><size>0.010 0.60 0.035</size></box></geometry><material><ambient>0.68 0.70 0.74 1</ambient><diffuse>0.72 0.75 0.78 1</diffuse></material></visual>
+        <visual name="rail_b"><pose>-0.052 0 -0.005 0 0 0</pose><geometry><box><size>0.010 0.60 0.035</size></box></geometry><material><ambient>0.68 0.70 0.74 1</ambient><diffuse>0.72 0.75 0.78 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- SINGLE REJECT PUSHER (At Y = -0.32, aligned with Red Reject Bin) -->
+    <model name="reject_pusher">
+      <pose>0.09 -0.32 0.045 0 0 0</pose>
+      <link name="pusher_base">
+        <inertial><mass>0.5</mass><inertia><ixx>0.001</ixx><iyy>0.001</iyy><izz>0.001</izz></inertia></inertial>
+        <visual name="motor"><pose>-0.03 0 0 0 0 0</pose><geometry><box><size>0.045 0.045 0.045</size></box></geometry><material><ambient>0.18 0.20 0.22 1</ambient><diffuse>0.22 0.24 0.26 1</diffuse></material></visual>
+      </link>
+      <joint name="base_fixed" type="fixed"><parent>world</parent><child>pusher_base</child></joint>
+      <link name="paddle">
+        <inertial><mass>0.05</mass><inertia><ixx>0.0001</ixx><iyy>0.0001</iyy><izz>0.0001</izz></inertia></inertial>
+        <collision name="col"><pose>0.055 0 0.015 0 0 0</pose><geometry><box><size>0.012 0.065 0.022</size></box></geometry></collision>
+        <visual name="vis"><pose>0.055 0 0.015 0 0 0</pose><geometry><box><size>0.012 0.065 0.022</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material></visual>
+        <visual name="rod"><pose>0.02 0 0.015 0 1.5708 0</pose><geometry><cylinder><radius>0.005</radius><length>0.07</length></cylinder></geometry><material><ambient>0.75 0.77 0.80 1</ambient><diffuse>0.80 0.82 0.85 1</diffuse></material></visual>
+      </link>
+      <joint name="reject_pusher_joint" type="prismatic">
+        <parent>pusher_base</parent><child>paddle</child>
+        <axis><xyz>1 0 0</xyz><limit><lower>0.0</lower><upper>0.17</upper><effort>50</effort><velocity>0.5</velocity></limit></axis>
+      </joint>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>reject_pusher_joint</joint_name><topic>/reject_pusher/cmd_pos</topic><p_gain>200</p_gain><d_gain>10</d_gain>
+      </plugin>
+    </model>
+
+    <!-- RED REJECT BIN (Side of conveyor at X=0.33, Y=-0.32) -->
+    <model name="reject_bin">
+      <static>true</static><pose>0.33 -0.32 0.0 0 0 0</pose>
+      <link name="bin_link">
+        <collision name="b"><pose>0 0 0.003 0 0 0</pose><geometry><box><size>0.13 0.13 0.006</size></box></geometry></collision>
+        <visual name="bv"><pose>0 0 0.003 0 0 0</pose><geometry><box><size>0.13 0.13 0.006</size></box></geometry><material><ambient>0.82 0.14 0.14 1</ambient><diffuse>0.82 0.14 0.14 1</diffuse></material></visual>
+        <collision name="w1"><pose>0.063 0 0.022 0 0 0</pose><geometry><box><size>0.005 0.13 0.044</size></box></geometry></collision>
+        <visual name="w1v"><pose>0.063 0 0.022 0 0 0</pose><geometry><box><size>0.005 0.13 0.044</size></box></geometry><material><ambient>0.82 0.14 0.14 1</ambient><diffuse>0.82 0.14 0.14 1</diffuse></material></visual>
+        <collision name="w2"><pose>-0.063 0 0.015 0 0 0</pose><geometry><box><size>0.005 0.13 0.030</size></box></geometry></collision>
+        <visual name="w2v"><pose>-0.063 0 0.015 0 0 0</pose><geometry><box><size>0.005 0.13 0.030</size></box></geometry><material><ambient>0.82 0.14 0.14 1</ambient><diffuse>0.82 0.14 0.14 1</diffuse></material></visual>
+        <collision name="w3"><pose>0 0.063 0.022 0 0 0</pose><geometry><box><size>0.126 0.005 0.044</size></box></geometry></collision>
+        <visual name="w3v"><pose>0 0.063 0.022 0 0 0</pose><geometry><box><size>0.126 0.005 0.044</size></box></geometry><material><ambient>0.82 0.14 0.14 1</ambient><diffuse>0.82 0.14 0.14 1</diffuse></material></visual>
+        <collision name="w4"><pose>0 -0.063 0.022 0 0 0</pose><geometry><box><size>0.126 0.005 0.044</size></box></geometry></collision>
+        <visual name="w4v"><pose>0 -0.063 0.022 0 0 0</pose><geometry><box><size>0.126 0.005 0.044</size></box></geometry><material><ambient>0.82 0.14 0.14 1</ambient><diffuse>0.82 0.14 0.14 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- LARGE GREEN ACCEPT BIN (At the END of the conveyor: X=0.21, Y=-0.56, 200x200mm) -->
+    <model name="accept_bin">
+      <static>true</static><pose>0.21 -0.56 0.0 0 0 0</pose>
+      <link name="bin_link">
+        <collision name="b"><pose>0 0 0.003 0 0 0</pose><geometry><box><size>0.20 0.20 0.006</size></box></geometry></collision>
+        <visual name="bv"><pose>0 0 0.003 0 0 0</pose><geometry><box><size>0.20 0.20 0.006</size></box></geometry><material><ambient>0.10 0.65 0.25 1</ambient><diffuse>0.10 0.65 0.25 1</diffuse></material></visual>
+        <!-- Left/Right/Far walls (42mm high) -->
+        <collision name="w1"><pose>0.098 0 0.021 0 0 0</pose><geometry><box><size>0.005 0.20 0.042</size></box></geometry></collision>
+        <visual name="w1v"><pose>0.098 0 0.021 0 0 0</pose><geometry><box><size>0.005 0.20 0.042</size></box></geometry><material><ambient>0.10 0.65 0.25 1</ambient><diffuse>0.10 0.65 0.25 1</diffuse></material></visual>
+        <collision name="w2"><pose>-0.098 0 0.021 0 0 0</pose><geometry><box><size>0.005 0.20 0.042</size></box></geometry></collision>
+        <visual name="w2v"><pose>-0.098 0 0.021 0 0 0</pose><geometry><box><size>0.005 0.20 0.042</size></box></geometry><material><ambient>0.10 0.65 0.25 1</ambient><diffuse>0.10 0.65 0.25 1</diffuse></material></visual>
+        <collision name="w4"><pose>0 -0.098 0.021 0 0 0</pose><geometry><box><size>0.196 0.005 0.042</size></box></geometry></collision>
+        <visual name="w4v"><pose>0 -0.098 0.021 0 0 0</pose><geometry><box><size>0.196 0.005 0.042</size></box></geometry><material><ambient>0.10 0.65 0.25 1</ambient><diffuse>0.10 0.65 0.25 1</diffuse></material></visual>
+        <!-- Conveyor-facing wall kept low (20mm) so accepted parts drop straight off the belt into the bin -->
+        <collision name="w3"><pose>0 0.098 0.010 0 0 0</pose><geometry><box><size>0.196 0.005 0.020</size></box></geometry></collision>
+        <visual name="w3v"><pose>0 0.098 0.010 0 0 0</pose><geometry><box><size>0.196 0.005 0.020</size></box></geometry><material><ambient>0.10 0.65 0.25 1</ambient><diffuse>0.10 0.65 0.25 1</diffuse></material></visual>
+      </link>
+    </model>
+  </world>
+</sdf>

@@ -1,0 +1,28 @@
+<?xml version="1.0" ?>
+<sdf version="1.8">
+  <model name="good_part">
+    <link name="part_link">
+      <inertial>
+        <mass>0.060</mass>
+        <inertia><ixx>0.000010</ixx><iyy>0.000010</iyy><izz>0.000013</izz></inertia>
+      </inertial>
+      <collision name="plate_col">
+        <geometry><box><size>0.036 0.036 0.022</size></box></geometry>
+        <surface>
+          <friction><ode><mu>1.2</mu><mu2>1.2</mu2></ode></friction>
+          <contact><ode><kp>80000.0</kp><kd>500.0</kd><max_vel>0.0</max_vel><min_depth>0.001</min_depth></ode></contact>
+        </surface>
+      </collision>
+      <visual name="plate_body">
+        <geometry><box><size>0.036 0.036 0.022</size></box></geometry>
+        <material><ambient>0.42 0.44 0.46 1</ambient><diffuse>0.48 0.50 0.52 1</diffuse></material>
+      </visual>
+      
+      <visual name="center_hole">
+        <pose>0 0 0.0112 0 0 0</pose>
+        <geometry><cylinder><radius>0.006</radius><length>0.001</length></cylinder></geometry>
+        <material><ambient>0.02 0.02 0.02 1</ambient><diffuse>0.02 0.02 0.02 1</diffuse></material>
+      </visual>
+    </link>
+  </model>
+</sdf>
