@@ -83,8 +83,6 @@ flowchart TB
 
 ---
 
----
-
 ## Workcell & Hardware Specifications
 
 | Subsystem | Specification | Key Design Feature |
