@@ -79,10 +79,6 @@ flowchart TB
 
 ---
 
-```
-
----
-
 ## Workcell & Hardware Specifications
 
 | Subsystem | Specification | Key Design Feature |
@@ -132,7 +128,6 @@ stateDiagram-v2
     ALL_PARTS_COMPLETED --> [*]
 ```
 
-
 ---
 
 ## Dual-Camera Vision & Inspection Logic
@@ -141,19 +136,18 @@ stateDiagram-v2
 flowchart LR
     subgraph CAM1["Camera 1: Input Tray Localization"]
         C1_IMG["RGB Frame (640x480)"] --> C1_HSV["Green Tray Mask +<br/>Inner Padding"]
-        C1_HSV --> C1_FLT["Contour Area &<br/>Aspect Ratio Filter"]
-        C1_FLT --> C1_OUT["Publish (X, Y, Z) Pose<br/>& Live Part Count"]
+        C1_HSV --> C1_FLT["Contour Area and<br/>Aspect Ratio Filter"]
+        C1_FLT --> C1_OUT["Publish (X, Y, Z) Pose<br/>and Live Part Count"]
     end
 
     subgraph CAM2["Camera 2: Conveyor Hole Inspection"]
         C2_IMG["Grayscale ROI<br/>(Conveyor Window)"] --> C2_MED["Adaptive Threshold<br/>(belt_median + 22)"]
         C2_MED --> C2_ERO["Erode Part Mask<br/>(Remove Outer Edges)"]
-        C2_ERO --> C2_HOLE["Count Dark Holes<br/>(0–70 Intensity)"]
+        C2_ERO --> C2_HOLE["Count Dark Holes<br/>(0-70 Intensity)"]
         C2_HOLE --> C2_DEC{"hole_count == 1?"}
-        C2_DEC -- "Yes" --> PASS["Publish: PASS<br/>(Large Green Accept Bin)"]
-        C2_DEC -- "No / None" --> FAIL["Publish: FAIL<br/>(Red Reject Bin)"]
+        C2_DEC -->|"Yes"| PASS["Publish: PASS<br/>(Large Green Accept Bin)"]
+        C2_DEC -->|"No / None"| FAIL["Publish: FAIL<br/>(Red Reject Bin)"]
     end
-
 ```
 
 ---
@@ -163,7 +157,7 @@ flowchart LR
 ```text
 smart_tending_ws/
 ├── docs/
-│   └── media/                      # Place screenshots & demo video here
+│   └── media/                           # Place screenshots & demo video here
 ├── src/
 │   ├── tending_bringup/
 │   │   └── launch/
@@ -187,7 +181,6 @@ smart_tending_ws/
 │           └── dual_vision_node.py      # OpenCV dual-camera localization & inspection
 ├── .gitignore
 └── README.md
-
 ```
 
 ---
@@ -208,7 +201,6 @@ git clone [https://github.com/Yashs2024/smart_tending_ws.git](https://github.com
 cd ~/smart_tending_ws
 colcon build --symlink-install
 source install/setup.bash
-
 ```
 
 ---
@@ -218,29 +210,20 @@ source install/setup.bash
 Open **3 separate terminals** (source `~/smart_tending_ws/install/setup.bash` in each):
 
 1. **Terminal 1 — Launch Gazebo Workcell & Bridges:**
-```bash
-source ~/smart_tending_ws/install/setup.bash
-ros2 launch tending_bringup workcell_sim.launch.py
-
-```
-
-
+   ```bash
+   source ~/smart_tending_ws/install/setup.bash
+   ros2 launch tending_bringup workcell_sim.launch.py
+   ```
 2. **Terminal 2 — Start Dual-Camera Vision Node:**
-```bash
-source ~/smart_tending_ws/install/setup.bash
-ros2 run tending_vision dual_vision_node
-
-```
-
-
+   ```bash
+   source ~/smart_tending_ws/install/setup.bash
+   ros2 run tending_vision dual_vision_node
+   ```
 3. **Terminal 3 — Start Machine-Tending Supervisor:**
-```bash
-source ~/smart_tending_ws/install/setup.bash
-ros2 run tending_supervisor supervisor_node
-
-```
-
-
+   ```bash
+   source ~/smart_tending_ws/install/setup.bash
+   ros2 run tending_supervisor supervisor_node
+   ```
 
 ### Testing Safety Interlocks (Optional)
 
@@ -252,7 +235,6 @@ ros2 service call /tending/inject_fault std_srvs/srv/SetBool "{data: true}"
 
 # Perform deliberate operator reset to resume
 ros2 service call /tending/reset_fault std_srvs/srv/Trigger "{}"
-
 ```
 
 ---
@@ -262,18 +244,14 @@ ros2 service call /tending/reset_fault std_srvs/srv/Trigger "{}"
 Every completed part appends a structured record to `~/smart_tending_ws/cycle_log.csv`:
 
 | `cycle_id` | `timestamp` | `part_name` | `det_x` | `det_y` | `interlock_ok` | `inspection` | `destination` | `cycle_time_s` |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `1` | `2026-12-17 19:15:02` | `part_good_1` | `-0.045` | `0.190` | `True` | `PASS` | `ACCEPT_BIN` | `28.45` |
 
 ---
 
 ## Future Roadmap
 
-* [ ] Add hole-centering concentricity & outer dimensional tolerance checks to Camera 2.
-* [ ] Integrate MoveIt 2 for collision-aware trajectory planning around dynamic obstacles.
-* [ ] Add a ROS 2 / Web dashboard for real-time OEE, yield rate, and fault monitoring.
-* [ ] Deploy kinematics & vision pipeline to physical 5-DOF hardware (ESP32/Arduino servo bridge).
-
-```
-
-```
+- [ ] Add hole-centering concentricity & outer dimensional tolerance checks to Camera 2.
+- [ ] Integrate MoveIt 2 for collision-aware trajectory planning around dynamic obstacles.
+- [ ] Add a ROS 2 / Web dashboard for real-time OEE, yield rate, and fault monitoring.
+- [ ] Deploy kinematics & vision pipeline to physical 5-DOF hardware (ESP32/Arduino servo bridge).
