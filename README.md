@@ -83,10 +83,12 @@ flowchart TB
 
 ---
 
+---
+
 ## Workcell & Hardware Specifications
 
 | Subsystem | Specification | Key Design Feature |
-| --- | --- | --- |
+| :--- | :--- | :--- |
 | **Manipulator** | Blue 5-DOF Articulated Arm | Analytical vertical-plunge IK (`j2 + j3 + j5 ≈ π`) for straight `-Z` approach |
 | **End-Effector** | Linear Parallel-Jaw Gripper | Prismatic sliding jaws (`0.000–0.022 m`), notched soft-rubber pads, `p_gain=800` + `DetachableJoint` assist |
 | **Workpieces** | `36 × 36 × 22 mm` (`60 g`) Machined Blocks | `good_part` (1 center hole = `PASS`), `defect_part` (2 holes = `FAIL`) |
@@ -103,35 +105,35 @@ The `supervisor_node` runs a closed-loop state machine with Camera 1 pick verifi
 
 ```mermaid
 stateDiagram-v2
-    [*] --> INITIALIZE : Detach all joints & Home arm
+    [*] --> INITIALIZE : Detach all joints and home arm
     INITIALIZE --> DETECT_INPUT : Wait for Camera 1 pose
 
     DETECT_INPUT --> PICK_PART : Nearest part localized
-    PICK_PART --> VERIFY_PICK_CAM1 : Vertical plunge, clamp & attach
+    PICK_PART --> VERIFY_PICK_CAM1 : Vertical plunge, clamp and attach
 
-    VERIFY_PICK_CAM1 --> PICK_PART : Count unchanged (Retry & re-localize)
-    VERIFY_PICK_CAM1 --> LOAD_FIXTURE : Count dropped (Pick verified)
+    VERIFY_PICK_CAM1 --> PICK_PART : Count unchanged - retry and re-localize
+    VERIFY_PICK_CAM1 --> LOAD_FIXTURE : Count dropped - pick verified
 
-    LOAD_FIXTURE --> VERIFY_INTERLOCKS : Place on fixture & retract
-    VERIFY_INTERLOCKS --> FAULT_INHIBIT : Fault injected (/tending/inject_fault)
-    FAULT_INHIBIT --> VERIFY_INTERLOCKS : Operator reset (/tending/reset_fault)
+    LOAD_FIXTURE --> VERIFY_INTERLOCKS : Place on fixture and retract
+    VERIFY_INTERLOCKS --> FAULT_INHIBIT : Fault injected via inject_fault
+    FAULT_INHIBIT --> VERIFY_INTERLOCKS : Operator reset via reset_fault
 
     VERIFY_INTERLOCKS --> PROCESS_TIMED_5S : Interlocks OK
     PROCESS_TIMED_5S --> UNLOAD_TO_CONVEYOR : 5s machining complete
 
-    UNLOAD_TO_CONVEYOR --> CONVEY_TO_INSPECTION : Place on conveyor (Y = 0.02)
-    CONVEY_TO_INSPECTION --> INSPECT_PART : Advance to Camera 2 (Y = -0.16)
+    UNLOAD_TO_CONVEYOR --> CONVEY_TO_INSPECTION : Place on conveyor at Y = 0.02
+    CONVEY_TO_INSPECTION --> INSPECT_PART : Advance to Camera 2 at Y = -0.16
 
-    INSPECT_PART --> SORT_ACCEPT_BIN : PASS (1 hole) -> Belt end (Y = -0.49)
-    INSPECT_PART --> SORT_REJECT_BIN : FAIL (2 holes / timeout) -> Pusher (Y = -0.32)
+    INSPECT_PART --> SORT_ACCEPT_BIN : PASS 1 hole to belt end Y = -0.49
+    INSPECT_PART --> SORT_REJECT_BIN : FAIL 2 holes or timeout to pusher Y = -0.32
 
     SORT_ACCEPT_BIN --> LOG_CSV
     SORT_REJECT_BIN --> LOG_CSV
     LOG_CSV --> DETECT_INPUT : Parts remaining
     LOG_CSV --> ALL_PARTS_COMPLETED : All 3 cycles done
     ALL_PARTS_COMPLETED --> [*]
-
 ```
+
 
 ---
 
