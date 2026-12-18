@@ -407,4 +407,130 @@
     </plugin>
   </gazebo>
   <!-- DETACHABLE_JOINT_END -->
+
+  <!-- REAL_SERVO_MOTORS_START -->
+  <material name="servo_case_black">
+    <color rgba="0.11 0.12 0.14 1.0"/>
+  </material>
+
+  <!-- J1 Waist Yaw Servo (MG996R) seated vertically inside base_link, shaft pointing +Z -->
+  <link name="motor_j1_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.001"/>
+      <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/>
+    </inertial>
+    <visual name="motor_j1_vis">
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry>
+        <mesh filename="package://tending_description/meshes/motors/mg996r_aligned.stl" scale="${scale_mm}"/>
+      </geometry>
+      <material name="servo_case_black"/>
+    </visual>
+  </link>
+  <joint name="motor_j1_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="motor_j1_link"/>
+    <origin xyz="0.0 0.0 0.048" rpy="0 0 0"/>
+  </joint>
+  <gazebo reference="motor_j1_joint">
+    <preserveFixedJoint>true</preserveFixedJoint>
+  </gazebo>
+
+  <!-- J2 Shoulder Pitch Servo (MG996R) mounted straight & flush on waist_link, shaft into +Y pivot -->
+  <link name="motor_j2_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.001"/>
+      <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/>
+    </inertial>
+    <visual name="motor_j2_vis">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tending_description/meshes/motors/mg996r_aligned.stl" scale="${scale_mm}"/>
+      </geometry>
+      <material name="servo_case_black"/>
+    </visual>
+  </link>
+  <joint name="motor_j2_joint" type="fixed">
+    <parent link="waist_link"/>
+    <child link="motor_j2_link"/>
+    <origin xyz="-0.02220 -0.004 0.03866" rpy="0 0 0"/>
+  </joint>
+  <gazebo reference="motor_j2_joint">
+    <preserveFixedJoint>true</preserveFixedJoint>
+  </gazebo>
+
+  <!-- J3 Elbow Pitch Servo (MG996R) mounted straight & flush on arm_01_link, shaft into +Y pivot -->
+  <link name="motor_j3_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.001"/>
+      <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/>
+    </inertial>
+    <visual name="motor_j3_vis">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tending_description/meshes/motors/mg996r_aligned.stl" scale="${scale_mm}"/>
+      </geometry>
+      <material name="servo_case_black"/>
+    </visual>
+  </link>
+  <joint name="motor_j3_joint" type="fixed">
+    <parent link="arm_01_link"/>
+    <child link="motor_j3_link"/>
+    <origin xyz="0.00681 -0.008 0.11423" rpy="0 0 0"/>
+  </joint>
+  <gazebo reference="motor_j3_joint">
+    <preserveFixedJoint>true</preserveFixedJoint>
+  </gazebo>
+
+  <!-- J4 Forearm Roll Servo (Micro) mounted inline along arm_02_link, shaft pointing +Z -->
+  <link name="motor_j4_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.001"/>
+      <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/>
+    </inertial>
+    <visual name="motor_j4_vis">
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry>
+        <mesh filename="package://tending_description/meshes/motors/micro_aligned.stl" scale="${scale_mm}"/>
+      </geometry>
+      <material name="servo_case_black"/>
+    </visual>
+  </link>
+  <joint name="motor_j4_joint" type="fixed">
+    <parent link="arm_02_link"/>
+    <child link="motor_j4_link"/>
+    <origin xyz="0.00313 0.00659 0.090" rpy="0 0 0"/>
+  </joint>
+  <gazebo reference="motor_j4_joint">
+    <preserveFixedJoint>true</preserveFixedJoint>
+  </gazebo>
+
+  <!-- J5 Wrist Pitch Servo (Micro) mounted straight & flush on arm_03_link, shaft into +Y pivot -->
+  <link name="motor_j5_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.001"/>
+      <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/>
+    </inertial>
+    <visual name="motor_j5_vis">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://tending_description/meshes/motors/micro_aligned.stl" scale="${scale_mm}"/>
+      </geometry>
+      <material name="servo_case_black"/>
+    </visual>
+  </link>
+  <joint name="motor_j5_joint" type="fixed">
+    <parent link="arm_03_link"/>
+    <child link="motor_j5_link"/>
+    <origin xyz="0.00607 0.004 0.03247" rpy="0 0 0"/>
+  </joint>
+  <gazebo reference="motor_j5_joint">
+    <preserveFixedJoint>true</preserveFixedJoint>
+  </gazebo>
+  <!-- REAL_SERVO_MOTORS_END -->
 </robot>
