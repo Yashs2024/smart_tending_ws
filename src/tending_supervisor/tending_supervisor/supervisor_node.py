@@ -26,9 +26,10 @@ class TendingSupervisorNode(Node):
         )
         self.arm_joints = ['joint_1', 'joint_2', 'joint_3', 'joint_4', 'joint_5']
 
-        # Publishers: Reject Pusher, Parallel Gripper, Telemetry, and DetachableJoint Assist
+        # Publishers: Reject Pusher, Parallel Gripper, Fixture Clock, Telemetry, DetachableJoint
         self.reject_pub = self.create_publisher(Float64, '/reject_pusher/cmd_pos', 10)
         self.gripper_pub = self.create_publisher(Float64, '/gripper/cmd_pos', 10)
+        self.timer_pub = self.create_publisher(Float64, '/fixture_timer/cmd_pos', 10)
         self.state_pub = self.create_publisher(String, '/tending/state', 10)
 
         self.part_names = ['part_good_1', 'part_defect_1', 'part_good_2']
@@ -80,7 +81,7 @@ class TendingSupervisorNode(Node):
         self.accepted_count = 0
         self.rejected_count = 0
 
-        self.get_logger().info('Smart Tending Supervisor ready (Vertical Plunge + DetachableJoint Assist).')
+        self.get_logger().info('Smart Tending Supervisor ready (Direct Fixture Flow + 1s Conveyor Start).')
         threading.Thread(target=self.run_state_machine, daemon=True).start()
 
     def pose_cb(self, msg):
@@ -110,13 +111,39 @@ class TendingSupervisorNode(Node):
         self.state_pub.publish(msg)
         self.get_logger().info(f'[STATE] {name}')
 
+    def ensure_arm_controller_active(self):
+        """Verify arm_group_controller is active; auto-activate if inactive after startup."""
+        for attempt in range(10):
+            if not rclpy.ok():
+                return False
+            try:
+                out = subprocess.check_output(
+                    ['ros2', 'control', 'list_controllers'],
+                    timeout=4.0, text=True, stderr=subprocess.DEVNULL
+                )
+                if re.search(r'arm_group_controller.*\bactive\b', out):
+                    self.get_logger().info('[OK] arm_group_controller is ACTIVE.')
+                    return True
+                self.get_logger().warn(
+                    f'arm_group_controller not active (check {attempt + 1}/10). Activating...'
+                )
+                subprocess.run(
+                    ['ros2', 'control', 'set_controller_state', 'arm_group_controller', 'active'],
+                    timeout=5.0, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                )
+            except Exception:
+                pass
+            time.sleep(1.5)
+        self.get_logger().warn('Proceeding after controller check; ensure Gazebo is unpaused.')
+        return False
+
     def attach_part(self, part_name):
         self.attach_pubs[part_name].publish(Empty())
-        time.sleep(0.25)
+        time.sleep(0.20)
 
     def detach_part(self, part_name):
         self.detach_pubs[part_name].publish(Empty())
-        time.sleep(0.25)
+        time.sleep(0.20)
 
     def solve_ik(self, tx, ty, tz, mode='grasp'):
         """True vertical-plunge analytical IK (wrist pointing straight down along -Z)."""
@@ -128,11 +155,9 @@ class TendingSupervisorNode(Node):
         if mode == 'lift':
             return [theta1, 0.25, 0.55, 0.0, 1.20]
 
-        # True downward orientation (pitch ~ pi rad from +Z)
         desired_pitch = 3.05 if mode == 'hover' else 3.10
-        z_goal = tz + (0.065 if mode == 'hover' else -0.006)
+        z_goal = tz + (0.068 if mode == 'hover' else -0.006)
 
-        # Wrist center directly above TCP: tip = wrist + (L_grip*sin(p), L_grip*cos(p))
         r_w = max(0.08, min(0.235, (r + 0.018) - self.L_grip * math.sin(desired_pitch)))
         z_w = (z_goal - self.z_shoulder) - self.L_grip * math.cos(desired_pitch)
 
@@ -163,25 +188,32 @@ class TendingSupervisorNode(Node):
             time.sleep(0.05)
         gh = fut.result()
         if not gh or not gh.accepted:
+            self.get_logger().warn('Trajectory rejected by arm_group_controller; re-checking controller state...')
+            self.ensure_arm_controller_active()
             return False
         res = gh.get_result_async()
         while not res.done() and rclpy.ok():
             time.sleep(0.05)
-        time.sleep(0.25)
+        time.sleep(0.20)
         return True
+
+    def move_arm_async(self, positions, duration_sec=0.8):
+        t = threading.Thread(target=self.move_arm, args=(positions, duration_sec), daemon=True)
+        t.start()
+        return t
 
     def move_gripper(self, jaw_pos, duration_sec=0.8):
         cmd = Float64()
         cmd.data = float(jaw_pos)
         self.gripper_pub.publish(cmd)
-        time.sleep(max(0.5, float(duration_sec)))
+        time.sleep(max(0.30, float(duration_sec)))
         return True
 
     def gz_get_part_pose(self, part_name):
         try:
             out = subprocess.check_output(
                 ['gz', 'topic', '-e', '-n', '1', '-t', '/world/smart_tending_world/pose/info'],
-                timeout=3.0, text=True, stderr=subprocess.DEVNULL
+                timeout=2.5, text=True, stderr=subprocess.DEVNULL
             )
             m = re.search(rf'name:\s*"{part_name}".*?position\s*\{{([^}}]+)\}}', out, re.DOTALL)
             if m:
@@ -205,11 +237,11 @@ class TendingSupervisorNode(Node):
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
         )
 
-    def convey_part(self, part_name, y_start, y_end, steps=12):
+    def convey_part(self, part_name, y_start, y_end, steps=16):
         for i in range(1, steps + 1):
             y = y_start + (y_end - y_start) * (i / steps)
             self.gz_set_part_pose(part_name, 0.21, y, 0.056)
-            time.sleep(0.11)
+            time.sleep(0.09)
 
     def fire_reject_pusher(self):
         cmd = Float64()
@@ -223,15 +255,19 @@ class TendingSupervisorNode(Node):
     def run_state_machine(self):
         time.sleep(2.5)
         self.set_state('INITIALIZE')
+        self.ensure_arm_controller_active()
 
         # Ensure all DetachableJoints start detached BEFORE moving the arm
         for _ in range(2):
             for p in self.part_names:
                 self.detach_pubs[p].publish(Empty())
-            time.sleep(0.3)
+            time.sleep(0.25)
 
-        self.move_gripper(0.020, 0.8)
-        self.move_arm([0.0, 0.0, 0.0, 0.0, 0.0], 2.0)
+        self.move_gripper(0.020, 0.6)
+        self.move_arm([0.0, 0.0, 0.0, 0.0, 0.0], 1.8)
+
+        fx, fy, fz = self.fixture_xyz
+        cx, cy, cz = self.conveyor_drop_xyz
 
         while rclpy.ok() and len(self.remaining_parts) > 0:
             self.set_state('DETECT_INPUT')
@@ -245,13 +281,12 @@ class TendingSupervisorNode(Node):
             cycle_start = time.time()
             self.cycle_id += 1
 
-            # Identify nearest remaining part
             part_name = min(
                 self.remaining_parts.keys(),
                 key=lambda k: math.hypot(self.remaining_parts[k][0] - px, self.remaining_parts[k][1] - py)
             )
 
-            # 1. CLOSED-LOOP VERTICAL-PLUNGE PICK WITH DETACHABLE JOINT ASSIST
+            # 1. DIRECT PICK FROM TRAY -> SWING DIRECTLY TO FIXTURE HOVER (NO HOME DETOUR)
             attempt = 0
             while rclpy.ok():
                 attempt += 1
@@ -261,17 +296,17 @@ class TendingSupervisorNode(Node):
                     f'Cycle {self.cycle_id}: Picking {part_name} at ({px:.3f}, {py:.3f}) | Tray count: {count_before}'
                 )
 
-                self.move_gripper(0.020, 0.6)
-                self.move_arm(self.solve_ik(px, py, pz, 'hover'), 2.0)
-                self.move_arm(self.solve_ik(px, py, pz, 'grasp'), 1.6)
-                self.move_gripper(0.0022, 0.9)  # Gentle 1mm squeeze on 36mm block
+                self.move_gripper(0.020, 0.5)
+                self.move_arm(self.solve_ik(px, py, pz, 'hover'), 1.8)
+                self.move_arm(self.solve_ik(px, py, pz, 'grasp'), 1.4)
+                self.move_gripper(0.0022, 0.8)
                 self.attach_part(part_name)
-                self.move_arm(self.solve_ik(px, py, pz, 'hover'), 1.5)
+                self.move_arm(self.solve_ik(px, py, pz, 'hover'), 1.2)
 
-                # Swing clear of Camera 1 to verify pick
+                # Move directly over the process fixture (already clear of Camera 1)
                 self.set_state('VERIFY_PICK_CAM1')
-                self.move_arm([0.0, 0.25, 0.45, 0.0, 0.50], 1.5)
-                time.sleep(0.7)
+                self.move_arm(self.solve_ik(fx, fy, fz, 'hover'), 1.8)
+                time.sleep(0.45)
 
                 if self.input_part_count < count_before:
                     self.get_logger().info(
@@ -279,9 +314,12 @@ class TendingSupervisorNode(Node):
                     )
                     break
 
-                self.get_logger().warn(f'  [RETRY] Camera 1 still sees {self.input_part_count} part(s). Retrying...')
+                # Pick failed -> do not place empty gripper on fixture; retry pick
+                self.get_logger().warn(
+                    f'  [RETRY] Camera 1 still sees {self.input_part_count} part(s). Re-localizing...'
+                )
                 self.detach_part(part_name)
-                self.move_gripper(0.020, 0.6)
+                self.move_gripper(0.020, 0.5)
                 self.latest_pose = None
                 t0 = time.time()
                 while self.latest_pose is None and rclpy.ok() and (time.time() - t0 < 4.0):
@@ -291,15 +329,12 @@ class TendingSupervisorNode(Node):
 
             self.remaining_parts.pop(part_name)
 
-            # 2. LOAD INTO ENLARGED PROCESS FIXTURE (VERTICAL PLUNGE)
+            # 2. PLACE DIRECTLY ONTO PROCESS FIXTURE & STAY CLEARLY HOVERED
             self.set_state('LOAD_FIXTURE')
-            fx, fy, fz = self.fixture_xyz
-            self.move_arm(self.solve_ik(fx, fy, fz, 'hover'), 2.2)
-            self.move_arm(self.solve_ik(fx, fy, fz, 'grasp'), 1.6)
+            self.move_arm(self.solve_ik(fx, fy, fz, 'grasp'), 1.4)
             self.detach_part(part_name)
-            self.move_gripper(0.020, 0.8)
-            self.move_arm(self.solve_ik(fx, fy, fz, 'hover'), 1.5)
-            self.move_arm([0.0, 0.0, 0.0, 0.0, 0.0], 1.8)
+            self.move_gripper(0.020, 0.5)
+            self.move_arm(self.solve_ik(fx, fy, fz, 'hover'), 1.2)
 
             # 3. INTERLOCK VERIFICATION
             self.set_state('VERIFY_INTERLOCKS')
@@ -307,13 +342,21 @@ class TendingSupervisorNode(Node):
                 self.set_state('FAULT_INHIBIT_WAIT_RESET')
                 time.sleep(0.5)
 
-            # 4. TIMED PROCESSING CYCLE (5 SECONDS)
+            # 4. TIMED PROCESSING CYCLE (5 SECONDS WITH LIVE GAZEBO CLOCK)
             self.set_state('PROCESS_TIMED_5S')
-            for sec in [5, 4, 3, 2, 1]:
-                self.get_logger().info(f'  Fixture processing... {sec}s remaining')
-                time.sleep(1.0)
+            steps = 50
+            for step in range(steps + 1):
+                cmd = Float64()
+                cmd.data = (step / steps) * (2.0 * math.pi)
+                self.timer_pub.publish(cmd)
+                if step % 10 == 0 and step < steps:
+                    self.get_logger().info(f'  Fixture processing... {5 - step // 10}s remaining')
+                time.sleep(0.1)
+            reset_cmd = Float64()
+            reset_cmd.data = 0.0
+            self.timer_pub.publish(reset_cmd)
 
-            # 5. UNLOAD FROM FIXTURE ONTO CONVEYOR
+            # 5. REMOVE DIRECTLY FROM FIXTURE & PLACE ON CONVEYOR
             self.set_state('UNLOAD_TO_CONVEYOR')
             fix_pose = self.gz_get_part_pose(part_name)
             if fix_pose is not None and math.hypot(fix_pose[0] - fx, fix_pose[1] - fy) < 0.12:
@@ -321,29 +364,34 @@ class TendingSupervisorNode(Node):
             else:
                 ux, uy, uz = fx, fy, fz
 
-            self.move_arm(self.solve_ik(ux, uy, uz, 'hover'), 2.0)
-            self.move_arm(self.solve_ik(ux, uy, uz, 'grasp'), 1.6)
-            self.move_gripper(0.0022, 0.9)
+            self.move_arm(self.solve_ik(ux, uy, uz, 'grasp'), 1.4)
+            self.move_gripper(0.0022, 0.8)
             self.attach_part(part_name)
-            self.move_arm(self.solve_ik(ux, uy, uz, 'hover'), 1.5)
+            self.move_arm(self.solve_ik(ux, uy, uz, 'hover'), 1.2)
 
-            cx, cy, cz = self.conveyor_drop_xyz
-            self.move_arm(self.solve_ik(cx, cy, cz, 'hover'), 2.2)
-            self.move_arm(self.solve_ik(cx, cy, cz, 'grasp'), 1.6)
+            self.move_arm(self.solve_ik(cx, cy, cz, 'hover'), 2.0)
+            self.move_arm(self.solve_ik(cx, cy, cz, 'grasp'), 1.4)
+
+            # Release on conveyor -> lift arm asynchronously -> start conveyor in 1.0s
             self.detach_part(part_name)
-            self.move_gripper(0.020, 0.8)
-            self.move_arm(self.solve_ik(cx, cy, cz, 'hover'), 1.5)
-            self.move_arm([0.0, 0.0, 0.0, 0.0, 0.0], 1.8)
+            release_time = time.time()
+            self.move_gripper(0.022, 0.35)
+            retract_thread = self.move_arm_async(self.solve_ik(cx, cy, cz, 'hover'), 0.65)
 
-            # 6. VERIFY PART PHYSICALLY ON CONVEYOR & CONVEY TO CAMERA 2
-            self.set_state('CONVEY_TO_INSPECTION')
             real_pose = self.gz_get_part_pose(part_name)
-            if real_pose is None or abs(real_pose[0] - 0.21) > 0.08 or real_pose[2] < 0.040:
-                self.get_logger().error(f'[FAULT] {part_name} not on conveyor (pose={real_pose}).')
-                self.set_state('GRASP_SLIP_FAULT')
-                continue
-            self.convey_part(part_name, y_start=real_pose[1], y_end=-0.16, steps=10)
-            time.sleep(1.2)
+            wait_left = 1.0 - (time.time() - release_time)
+            if wait_left > 0:
+                time.sleep(wait_left)
+
+            # 6. CONVEY TO CAMERA 2 INSPECTION (STARTS 1s AFTER RELEASE)
+            self.set_state('CONVEY_TO_INSPECTION')
+            if real_pose is not None and abs(real_pose[0] - 0.21) <= 0.08 and real_pose[2] >= 0.040:
+                y_start = real_pose[1]
+            else:
+                y_start = cy
+            self.convey_part(part_name, y_start=y_start, y_end=-0.16, steps=16)
+            retract_thread.join(timeout=6.0)
+            time.sleep(1.0)
 
             # 7. CAMERA 2 HOLE-COUNT INSPECTION
             self.set_state('INSPECT_PART')
@@ -353,11 +401,11 @@ class TendingSupervisorNode(Node):
                 verdict = self.latest_insp if self.latest_insp in ('PASS', 'FAIL') else 'FAIL'
             self.get_logger().info(f'  Camera 2 Inspection Decision: {verdict}')
 
-            # 8. SORT: PASS drops off end into Large Green Accept Bin; FAIL pushed by Reject Pusher
+            # 8. SORT: PASS rides to Green Accept Bin; FAIL pushed to Red Reject Bin
             if verdict == 'PASS':
                 self.set_state('SORT_ACCEPT_BIN')
                 self.convey_part(part_name, y_start=-0.16, y_end=-0.49, steps=16)
-                time.sleep(1.0)
+                time.sleep(0.8)
                 dest = 'ACCEPT_BIN'
                 self.accepted_count += 1
             else:
@@ -378,6 +426,7 @@ class TendingSupervisorNode(Node):
                 f'Accepted: {self.accepted_count}, Rejected: {self.rejected_count}'
             )
 
+        self.move_arm([0.0, 0.0, 0.0, 0.0, 0.0], 1.8)
         self.set_state('ALL_PARTS_COMPLETED')
         self.get_logger().info(f'All 3 cycles finished! Log saved to {self.csv_path}')
 

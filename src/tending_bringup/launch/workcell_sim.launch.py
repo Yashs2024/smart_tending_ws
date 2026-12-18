@@ -79,6 +79,7 @@ def generate_launch_description():
             '/inspection_camera/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
             '/reject_pusher/cmd_pos@std_msgs/msg/Float64]gz.msgs.Double',
             '/gripper/cmd_pos@std_msgs/msg/Float64]gz.msgs.Double',
+            '/fixture_timer/cmd_pos@std_msgs/msg/Float64]gz.msgs.Double',
             '/tending/attach/part_good_1@std_msgs/msg/Empty]gz.msgs.Empty',
             '/tending/detach/part_good_1@std_msgs/msg/Empty]gz.msgs.Empty',
             '/tending/attach/part_defect_1@std_msgs/msg/Empty]gz.msgs.Empty',
@@ -90,9 +91,9 @@ def generate_launch_description():
     )
 
     jsb = Node(package='controller_manager', executable='spawner',
-               arguments=['joint_state_broadcaster', '--controller-manager', '/controller_manager'], output='screen')
+               arguments=['joint_state_broadcaster', '--controller-manager-timeout', '60', '--controller-manager', '/controller_manager'], output='screen')
     arm_ctrl = Node(package='controller_manager', executable='spawner',
-                    arguments=['arm_group_controller', '--controller-manager', '/controller_manager'], output='screen')
+                    arguments=['arm_group_controller', '--controller-manager-timeout', '60', '--controller-manager', '/controller_manager'], output='screen')
 
     return LaunchDescription([
         gazebo, bridge, rsp, spawn_arm,
