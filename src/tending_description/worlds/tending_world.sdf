@@ -230,7 +230,7 @@
     </model>
       <!-- FIXTURE_TIMER_START -->
     <model name="fixture_timer_clock">
-      <pose>-0.25 0.13 0.0 0 0 -0.45</pose>
+      <pose>-0.23 0.13 0.215 0 0 -0.45</pose>
       <link name="dial_link">
         <inertial><mass>0.5</mass><inertia><ixx>0.001</ixx><iyy>0.001</iyy><izz>0.001</izz></inertia></inertial>
         <!-- Mounting post -->
@@ -403,5 +403,327 @@
       </link>
     </model>
     <!-- CAMERA_GANTRY_END -->
+      <!-- CNC_ENCLOSURE_START -->
+    <model name="cnc_machine_enclosure">
+      <static>true</static>
+      <pose>-0.16 0.13 0.0 0 0 0</pose>
+      <link name="cnc_body">
+        <!-- Back wall (-X side, world X=-0.255, full height Z=0..0.22) -->
+        <visual name="back_wall">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.095 0.0 0.110 0 0 0</pose>
+          <geometry><box><size>0.016 0.230 0.220</size></box></geometry>
+          <material><ambient>0.22 0.26 0.31 1</ambient><diffuse>0.28 0.34 0.40 1</diffuse></material>
+        </visual>
+
+        <!-- Far side wall (+Y side, world Y=+0.240) with viewing window cutout -->
+        <visual name="side_pos_lower">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.015 0.110 0.042 0 0 0</pose>
+          <geometry><box><size>0.175 0.014 0.084</size></box></geometry>
+          <material><ambient>0.22 0.26 0.31 1</ambient><diffuse>0.28 0.34 0.40 1</diffuse></material>
+        </visual>
+        <visual name="side_pos_top">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.015 0.110 0.205 0 0 0</pose>
+          <geometry><box><size>0.175 0.014 0.030</size></box></geometry>
+          <material><ambient>0.18 0.21 0.25 1</ambient><diffuse>0.23 0.27 0.32 1</diffuse></material>
+        </visual>
+        <visual name="side_pos_post">
+          <cast_shadows>false</cast_shadows>
+          <pose>0.066 0.110 0.110 0 0 0</pose>
+          <geometry><box><size>0.014 0.014 0.220</size></box></geometry>
+          <material><ambient>0.18 0.21 0.25 1</ambient><diffuse>0.23 0.27 0.32 1</diffuse></material>
+        </visual>
+        <visual name="side_pos_glass">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.015 0.110 0.137 0 0 0</pose>
+          <geometry><box><size>0.145 0.004 0.106</size></box></geometry>
+          <material><ambient>0.55 0.72 0.85 0.28</ambient><diffuse>0.60 0.78 0.90 0.28</diffuse></material>
+        </visual>
+
+        <!-- Near side wall (-Y side, world Y=+0.020, clear of arm reach) with viewing window -->
+        <visual name="side_neg_lower">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.015 -0.110 0.042 0 0 0</pose>
+          <geometry><box><size>0.175 0.014 0.084</size></box></geometry>
+          <material><ambient>0.22 0.26 0.31 1</ambient><diffuse>0.28 0.34 0.40 1</diffuse></material>
+        </visual>
+        <visual name="side_neg_top">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.015 -0.110 0.205 0 0 0</pose>
+          <geometry><box><size>0.175 0.014 0.030</size></box></geometry>
+          <material><ambient>0.18 0.21 0.25 1</ambient><diffuse>0.23 0.27 0.32 1</diffuse></material>
+        </visual>
+        <visual name="side_neg_post">
+          <cast_shadows>false</cast_shadows>
+          <pose>0.066 -0.110 0.110 0 0 0</pose>
+          <geometry><box><size>0.014 0.014 0.220</size></box></geometry>
+          <material><ambient>0.18 0.21 0.25 1</ambient><diffuse>0.23 0.27 0.32 1</diffuse></material>
+        </visual>
+        <visual name="side_neg_glass">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.015 -0.110 0.137 0 0 0</pose>
+          <geometry><box><size>0.145 0.004 0.106</size></box></geometry>
+          <material><ambient>0.55 0.72 0.85 0.28</ambient><diffuse>0.60 0.78 0.90 0.28</diffuse></material>
+        </visual>
+
+        <!-- Rear top canopy ONLY (world X=-0.255..-0.200) leaving robot plunge zone 100% open -->
+        <visual name="rear_canopy">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.068 0.0 0.215 0 0 0</pose>
+          <geometry><box><size>0.070 0.234 0.016</size></box></geometry>
+          <material><ambient>0.15 0.17 0.20 1</ambient><diffuse>0.20 0.23 0.27 1</diffuse></material>
+        </visual>
+
+        <!-- Yellow industrial safety trim along the top back header -->
+        <visual name="safety_trim">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.032 0.0 0.215 0 0 0</pose>
+          <geometry><box><size>0.006 0.234 0.014</size></box></geometry>
+          <material><ambient>0.90 0.72 0.08 1</ambient><diffuse>0.95 0.78 0.10 1</diffuse></material>
+        </visual>
+
+        <!-- Recessed CNC Vertical Spindle Head & Tool Chuck (mounted on back wall, behind part) -->
+        <visual name="spindle_column">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.068 0.0 0.165 0 0 0</pose>
+          <geometry><box><size>0.044 0.056 0.085</size></box></geometry>
+          <material><ambient>0.28 0.30 0.34 1</ambient><diffuse>0.36 0.39 0.44 1</diffuse></material>
+        </visual>
+        <visual name="spindle_motor">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.065 0.0 0.112 0 0 0</pose>
+          <geometry><cylinder><radius>0.018</radius><length>0.030</length></cylinder></geometry>
+          <material><ambient>0.70 0.73 0.77 1</ambient><diffuse>0.80 0.83 0.87 1</diffuse></material>
+        </visual>
+        <visual name="spindle_chuck">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.065 0.0 0.088 0 0 0</pose>
+          <geometry><cylinder><radius>0.007</radius><length>0.022</length></cylinder></geometry>
+          <material><ambient>0.18 0.19 0.21 1</ambient><diffuse>0.24 0.25 0.28 1</diffuse></material>
+        </visual>
+
+        <!-- Industrial 3-Color Status Stack Light on rear-near corner -->
+        <visual name="beacon_pole">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.085 -0.095 0.240 0 0 0</pose>
+          <geometry><cylinder><radius>0.005</radius><length>0.036</length></cylinder></geometry>
+          <material><ambient>0.65 0.68 0.72 1</ambient><diffuse>0.75 0.78 0.82 1</diffuse></material>
+        </visual>
+        <visual name="beacon_green">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.085 -0.095 0.264 0 0 0</pose>
+          <geometry><cylinder><radius>0.011</radius><length>0.014</length></cylinder></geometry>
+          <material><ambient>0.10 0.80 0.22 1</ambient><diffuse>0.12 0.90 0.28 1</diffuse></material>
+        </visual>
+        <visual name="beacon_amber">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.085 -0.095 0.278 0 0 0</pose>
+          <geometry><cylinder><radius>0.011</radius><length>0.014</length></cylinder></geometry>
+          <material><ambient>0.92 0.68 0.06 1</ambient><diffuse>0.98 0.74 0.10 1</diffuse></material>
+        </visual>
+        <visual name="beacon_red">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.085 -0.095 0.292 0 0 0</pose>
+          <geometry><cylinder><radius>0.011</radius><length>0.014</length></cylinder></geometry>
+          <material><ambient>0.85 0.12 0.10 1</ambient><diffuse>0.94 0.16 0.14 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <!-- CNC_ENCLOSURE_END -->
+      <!-- FACTORY_ENV_START -->
+    <model name="factory_shop_environment">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="factory_link">
+        <visual name="table_leg_-0.27_-0.71">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.270 -0.710 -0.395 0 0 0</pose>
+          <geometry><box><size>0.045 0.045 0.710</size></box></geometry>
+          <material><ambient>0.18 0.20 0.22 1</ambient><diffuse>0.24 0.26 0.29 1</diffuse></material>
+        </visual>
+        <visual name="table_leg_-0.27_0.51">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.270 0.510 -0.395 0 0 0</pose>
+          <geometry><box><size>0.045 0.045 0.710</size></box></geometry>
+          <material><ambient>0.18 0.20 0.22 1</ambient><diffuse>0.24 0.26 0.29 1</diffuse></material>
+        </visual>
+        <visual name="table_leg_0.47_-0.71">
+          <cast_shadows>false</cast_shadows>
+          <pose>0.470 -0.710 -0.395 0 0 0</pose>
+          <geometry><box><size>0.045 0.045 0.710</size></box></geometry>
+          <material><ambient>0.18 0.20 0.22 1</ambient><diffuse>0.24 0.26 0.29 1</diffuse></material>
+        </visual>
+        <visual name="table_leg_0.47_0.51">
+          <cast_shadows>false</cast_shadows>
+          <pose>0.470 0.510 -0.395 0 0 0</pose>
+          <geometry><box><size>0.045 0.045 0.710</size></box></geometry>
+          <material><ambient>0.18 0.20 0.22 1</ambient><diffuse>0.24 0.26 0.29 1</diffuse></material>
+        </visual>
+        <!-- Yellow floor safety perimeter marking around workcell -->
+        <visual name="tape_pos_x">
+          <cast_shadows>false</cast_shadows>
+          <pose>0.800 -0.100 -0.748 0 0 0</pose>
+          <geometry><box><size>0.045 1.880 0.002</size></box></geometry>
+          <material><ambient>0.92 0.74 0.06 1</ambient><diffuse>0.98 0.80 0.08 1</diffuse></material>
+        </visual>
+        <visual name="tape_neg_x">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.600 -0.100 -0.748 0 0 0</pose>
+          <geometry><box><size>0.045 1.880 0.002</size></box></geometry>
+          <material><ambient>0.92 0.74 0.06 1</ambient><diffuse>0.98 0.80 0.08 1</diffuse></material>
+        </visual>
+        <visual name="tape_pos_y">
+          <cast_shadows>false</cast_shadows>
+          <pose>0.100 0.840 -0.748 0 0 0</pose>
+          <geometry><box><size>1.400 0.045 0.002</size></box></geometry>
+          <material><ambient>0.92 0.74 0.06 1</ambient><diffuse>0.98 0.80 0.08 1</diffuse></material>
+        </visual>
+        <visual name="tape_neg_y">
+          <cast_shadows>false</cast_shadows>
+          <pose>0.100 -1.040 -0.748 0 0 0</pose>
+          <geometry><box><size>1.400 0.045 0.002</size></box></geometry>
+          <material><ambient>0.92 0.74 0.06 1</ambient><diffuse>0.98 0.80 0.08 1</diffuse></material>
+        </visual>
+
+        <!-- 4 Industrial Yellow Safety Bollards at perimeter corners -->
+        <visual name="bollard_1">
+          <cast_shadows>false</cast_shadows>
+          <pose>0.800 0.840 -0.450 0 0 0</pose>
+          <geometry><cylinder><radius>0.038</radius><length>0.60</length></cylinder></geometry>
+          <material><ambient>0.92 0.72 0.05 1</ambient><diffuse>0.98 0.78 0.08 1</diffuse></material>
+        </visual>
+        <visual name="bollard_2">
+          <cast_shadows>false</cast_shadows>
+          <pose>0.800 -1.040 -0.450 0 0 0</pose>
+          <geometry><cylinder><radius>0.038</radius><length>0.60</length></cylinder></geometry>
+          <material><ambient>0.92 0.72 0.05 1</ambient><diffuse>0.98 0.78 0.08 1</diffuse></material>
+        </visual>
+        <visual name="bollard_3">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.600 0.840 -0.450 0 0 0</pose>
+          <geometry><cylinder><radius>0.038</radius><length>0.60</length></cylinder></geometry>
+          <material><ambient>0.92 0.72 0.05 1</ambient><diffuse>0.98 0.78 0.08 1</diffuse></material>
+        </visual>
+        <visual name="bollard_4">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.600 -1.040 -0.450 0 0 0</pose>
+          <geometry><cylinder><radius>0.038</radius><length>0.60</length></cylinder></geometry>
+          <material><ambient>0.92 0.72 0.05 1</ambient><diffuse>0.98 0.78 0.08 1</diffuse></material>
+        </visual>
+
+        <!-- Standing Industrial PLC Electrical Control Cabinet (+X, +Y side) -->
+        <visual name="plc_cabinet">
+          <cast_shadows>false</cast_shadows>
+          <pose>1.250 0.690 -0.200 0 0 0</pose>
+          <geometry><box><size>0.42 0.52 1.10</size></box></geometry>
+          <material><ambient>0.52 0.56 0.60 1</ambient><diffuse>0.64 0.68 0.72 1</diffuse></material>
+        </visual>
+        <visual name="plc_screen">
+          <cast_shadows>false</cast_shadows>
+          <pose>1.035 0.690 0.050 0 0 0</pose>
+          <geometry><box><size>0.015 0.24 0.18</size></box></geometry>
+          <material><ambient>0.08 0.16 0.26 1</ambient><diffuse>0.10 0.22 0.36 1</diffuse></material>
+        </visual>
+        <visual name="plc_disconnect">
+          <cast_shadows>false</cast_shadows>
+          <pose>1.035 0.860 -0.170 0 0 0</pose>
+          <geometry><box><size>0.025 0.05 0.05</size></box></geometry>
+          <material><ambient>0.85 0.12 0.10 1</ambient><diffuse>0.92 0.16 0.14 1</diffuse></material>
+        </visual>
+
+        <!-- Wooden Pallet + Stacked Shipping Crates in background (+X, -Y) -->
+        <visual name="pallet_base">
+          <cast_shadows>false</cast_shadows>
+          <pose>1.450 -0.940 -0.695 0 0 0</pose>
+          <geometry><box><size>0.75 0.75 0.11</size></box></geometry>
+          <material><ambient>0.48 0.34 0.18 1</ambient><diffuse>0.60 0.43 0.24 1</diffuse></material>
+        </visual>
+        <visual name="crate_1">
+          <cast_shadows>false</cast_shadows>
+          <pose>1.320 -0.820 -0.460 0 0 0</pose>
+          <geometry><box><size>0.34 0.34 0.36</size></box></geometry>
+          <material><ambient>0.62 0.48 0.30 1</ambient><diffuse>0.74 0.58 0.38 1</diffuse></material>
+        </visual>
+        <visual name="crate_2">
+          <cast_shadows>false</cast_shadows>
+          <pose>1.600 -1.080 -0.490 0 0 0.12</pose>
+          <geometry><box><size>0.30 0.32 0.30</size></box></geometry>
+          <material><ambient>0.58 0.44 0.28 1</ambient><diffuse>0.70 0.54 0.35 1</diffuse></material>
+        </visual>
+        <visual name="crate_3">
+          <cast_shadows>false</cast_shadows>
+          <pose>1.360 -0.860 -0.160 0 0 -0.08</pose>
+          <geometry><box><size>0.26 0.26 0.24</size></box></geometry>
+          <material><ambient>0.18 0.34 0.55 1</ambient><diffuse>0.24 0.44 0.68 1</diffuse></material>
+        </visual>
+
+        <!-- Industrial Warehouse Storage Rack along far +Y wall -->
+        <visual name="rack_post_1">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.45 1.690 -0.050 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 1.40</size></box></geometry>
+          <material><ambient>0.14 0.28 0.52 1</ambient><diffuse>0.18 0.36 0.64 1</diffuse></material>
+        </visual>
+        <visual name="rack_post_2">
+          <cast_shadows>false</cast_shadows>
+          <pose>0.65 1.690 -0.050 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 1.40</size></box></geometry>
+          <material><ambient>0.14 0.28 0.52 1</ambient><diffuse>0.18 0.36 0.64 1</diffuse></material>
+        </visual>
+        <visual name="rack_shelf_1">
+          <cast_shadows>false</cast_shadows>
+          <pose>0.10 1.790 -0.300 0 0 0</pose>
+          <geometry><box><size>1.16 0.36 0.04</size></box></geometry>
+          <material><ambient>0.85 0.38 0.08 1</ambient><diffuse>0.94 0.44 0.10 1</diffuse></material>
+        </visual>
+        <visual name="rack_shelf_2">
+          <cast_shadows>false</cast_shadows>
+          <pose>0.10 1.790 0.250 0 0 0</pose>
+          <geometry><box><size>1.16 0.36 0.04</size></box></geometry>
+          <material><ambient>0.85 0.38 0.08 1</ambient><diffuse>0.94 0.44 0.10 1</diffuse></material>
+        </visual>
+        <visual name="rack_tote_1">
+          <cast_shadows>false</cast_shadows>
+          <pose>-0.20 1.790 -0.150 0 0 0</pose>
+          <geometry><box><size>0.32 0.26 0.26</size></box></geometry>
+          <material><ambient>0.22 0.46 0.26 1</ambient><diffuse>0.28 0.58 0.34 1</diffuse></material>
+        </visual>
+        <visual name="rack_tote_2">
+          <cast_shadows>false</cast_shadows>
+          <pose>0.32 1.790 -0.150 0 0 0</pose>
+          <geometry><box><size>0.36 0.26 0.26</size></box></geometry>
+          <material><ambient>0.58 0.44 0.28 1</ambient><diffuse>0.70 0.54 0.35 1</diffuse></material>
+        </visual>
+
+        <!-- Factory Bay Walls (+X and +Y backdrop, leaving -X and -Y camera views open) -->
+        <visual name="wall_pos_x_lower">
+          <cast_shadows>false</cast_shadows>
+          <pose>2.250 0.20 -0.300 0 0 0</pose>
+          <geometry><box><size>0.08 4.40 0.90</size></box></geometry>
+          <material><ambient>0.36 0.39 0.42 1</ambient><diffuse>0.44 0.48 0.52 1</diffuse></material>
+        </visual>
+        <visual name="wall_pos_x_upper">
+          <cast_shadows>false</cast_shadows>
+          <pose>2.250 0.20 0.750 0 0 0</pose>
+          <geometry><box><size>0.08 4.40 1.20</size></box></geometry>
+          <material><ambient>0.72 0.74 0.76 1</ambient><diffuse>0.82 0.84 0.86 1</diffuse></material>
+        </visual>
+        <visual name="wall_pos_y_lower">
+          <cast_shadows>false</cast_shadows>
+          <pose>0.30 2.290 -0.300 0 0 0</pose>
+          <geometry><box><size>4.20 0.08 0.90</size></box></geometry>
+          <material><ambient>0.36 0.39 0.42 1</ambient><diffuse>0.44 0.48 0.52 1</diffuse></material>
+        </visual>
+        <visual name="wall_pos_y_upper">
+          <cast_shadows>false</cast_shadows>
+          <pose>0.30 2.290 0.750 0 0 0</pose>
+          <geometry><box><size>4.20 0.08 1.20</size></box></geometry>
+          <material><ambient>0.72 0.74 0.76 1</ambient><diffuse>0.82 0.84 0.86 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <!-- FACTORY_ENV_END -->
   </world>
 </sdf>

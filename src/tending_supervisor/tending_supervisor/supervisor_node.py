@@ -60,7 +60,7 @@ class TendingSupervisorNode(Node):
         self.L_grip = 0.070
 
         # Station coordinates (z = center of 22mm block resting on surface)
-        self.fixture_xyz = (-0.16, 0.13, 0.032)       # fixture bed top 0.020 + 0.011
+        self.fixture_xyz = (-0.16, 0.13, 0.032)       # CNC fixture bed top 0.020 + 0.011
         self.conveyor_drop_xyz = (0.21, 0.02, 0.058)  # conveyor top 0.045 + 0.011
 
         self.remaining_parts = {
@@ -77,11 +77,12 @@ class TendingSupervisorNode(Node):
                     'interlock_ok', 'inspection', 'destination', 'cycle_time_s'
                 ])
 
+        self.log_lock = threading.Lock()
         self.cycle_id = 0
         self.accepted_count = 0
         self.rejected_count = 0
 
-        self.get_logger().info('Smart Tending Supervisor ready (Direct Fixture Flow + 1s Conveyor Start).')
+        self.get_logger().info('Smart Tending Supervisor ready (Pipelined Parallel Pick + Direct CNC Flow).')
         threading.Thread(target=self.run_state_machine, daemon=True).start()
 
     def pose_cb(self, msg):
@@ -252,6 +253,34 @@ class TendingSupervisorNode(Node):
         self.reject_pub.publish(cmd)
         time.sleep(0.7)
 
+    def complete_sort_and_log(self, cycle_num, part_name, px, py, verdict, cycle_start):
+        """Background worker: finishes accept drop or reject push while robot picks next part."""
+        if verdict == 'PASS':
+            self.get_logger().info(f'  [BG SORT] Cycle {cycle_num} ({part_name}) -> Green Accept Bin')
+            self.convey_part(part_name, y_start=-0.32, y_end=-0.49, steps=10)
+            time.sleep(0.6)
+            dest = 'ACCEPT_BIN'
+            with self.log_lock:
+                self.accepted_count += 1
+        else:
+            self.get_logger().info(f'  [BG SORT] Cycle {cycle_num} ({part_name}) -> Firing Reject Pusher')
+            self.fire_reject_pusher()
+            dest = 'REJECT_BIN'
+            with self.log_lock:
+                self.rejected_count += 1
+
+        elapsed = round(time.time() - cycle_start, 2)
+        with self.log_lock:
+            with open(self.csv_path, 'a', newline='') as f:
+                csv.writer(f).writerow([
+                    cycle_num, time.strftime('%Y-%m-%d %H:%M:%S'),
+                    part_name, f'{px:.3f}', f'{py:.3f}', True, verdict, dest, elapsed
+                ])
+            self.get_logger().info(
+                f'Cycle {cycle_num} COMPLETE ({elapsed}s) | '
+                f'Accepted: {self.accepted_count}, Rejected: {self.rejected_count}'
+            )
+
     def run_state_machine(self):
         time.sleep(2.5)
         self.set_state('INITIALIZE')
@@ -268,6 +297,7 @@ class TendingSupervisorNode(Node):
 
         fx, fy, fz = self.fixture_xyz
         cx, cy, cz = self.conveyor_drop_xyz
+        active_sort_thread = None
 
         while rclpy.ok() and len(self.remaining_parts) > 0:
             self.set_state('DETECT_INPUT')
@@ -280,20 +310,21 @@ class TendingSupervisorNode(Node):
             px, py, pz = self.latest_pose
             cycle_start = time.time()
             self.cycle_id += 1
+            current_cycle = self.cycle_id
 
             part_name = min(
                 self.remaining_parts.keys(),
                 key=lambda k: math.hypot(self.remaining_parts[k][0] - px, self.remaining_parts[k][1] - py)
             )
 
-            # 1. DIRECT PICK FROM TRAY -> SWING DIRECTLY TO FIXTURE HOVER (NO HOME DETOUR)
+            # 1. DIRECT PICK FROM TRAY -> SWING DIRECTLY TO CNC FIXTURE HOVER
             attempt = 0
             while rclpy.ok():
                 attempt += 1
                 count_before = self.input_part_count
                 self.set_state(f'PICK_PART_ATTEMPT_{attempt}')
                 self.get_logger().info(
-                    f'Cycle {self.cycle_id}: Picking {part_name} at ({px:.3f}, {py:.3f}) | Tray count: {count_before}'
+                    f'Cycle {current_cycle}: Picking {part_name} at ({px:.3f}, {py:.3f}) | Tray count: {count_before}'
                 )
 
                 self.move_gripper(0.020, 0.5)
@@ -303,7 +334,7 @@ class TendingSupervisorNode(Node):
                 self.attach_part(part_name)
                 self.move_arm(self.solve_ik(px, py, pz, 'hover'), 1.2)
 
-                # Move directly over the process fixture (already clear of Camera 1)
+                # Move directly over the CNC fixture (already clear of Camera 1)
                 self.set_state('VERIFY_PICK_CAM1')
                 self.move_arm(self.solve_ik(fx, fy, fz, 'hover'), 1.8)
                 time.sleep(0.45)
@@ -314,7 +345,6 @@ class TendingSupervisorNode(Node):
                     )
                     break
 
-                # Pick failed -> do not place empty gripper on fixture; retry pick
                 self.get_logger().warn(
                     f'  [RETRY] Camera 1 still sees {self.input_part_count} part(s). Re-localizing...'
                 )
@@ -329,7 +359,7 @@ class TendingSupervisorNode(Node):
 
             self.remaining_parts.pop(part_name)
 
-            # 2. PLACE DIRECTLY ONTO PROCESS FIXTURE & STAY CLEARLY HOVERED
+            # 2. PLACE DIRECTLY INTO CNC MACHINE FIXTURE & HOVER CLEAR
             self.set_state('LOAD_FIXTURE')
             self.move_arm(self.solve_ik(fx, fy, fz, 'grasp'), 1.4)
             self.detach_part(part_name)
@@ -342,7 +372,7 @@ class TendingSupervisorNode(Node):
                 self.set_state('FAULT_INHIBIT_WAIT_RESET')
                 time.sleep(0.5)
 
-            # 4. TIMED PROCESSING CYCLE (5 SECONDS WITH LIVE GAZEBO CLOCK)
+            # 4. TIMED CNC PROCESSING CYCLE (5 SECONDS WITH LIVE GAZEBO CLOCK)
             self.set_state('PROCESS_TIMED_5S')
             steps = 50
             for step in range(steps + 1):
@@ -350,13 +380,13 @@ class TendingSupervisorNode(Node):
                 cmd.data = (step / steps) * (2.0 * math.pi)
                 self.timer_pub.publish(cmd)
                 if step % 10 == 0 and step < steps:
-                    self.get_logger().info(f'  Fixture processing... {5 - step // 10}s remaining')
+                    self.get_logger().info(f'  CNC machining... {5 - step // 10}s remaining')
                 time.sleep(0.1)
             reset_cmd = Float64()
             reset_cmd.data = 0.0
             self.timer_pub.publish(reset_cmd)
 
-            # 5. REMOVE DIRECTLY FROM FIXTURE & PLACE ON CONVEYOR
+            # 5. UNLOAD FROM CNC FIXTURE & PLACE ON CONVEYOR
             self.set_state('UNLOAD_TO_CONVEYOR')
             fix_pose = self.gz_get_part_pose(part_name)
             if fix_pose is not None and math.hypot(fix_pose[0] - fx, fix_pose[1] - fy) < 0.12:
@@ -368,6 +398,10 @@ class TendingSupervisorNode(Node):
             self.move_gripper(0.0022, 0.8)
             self.attach_part(part_name)
             self.move_arm(self.solve_ik(ux, uy, uz, 'hover'), 1.2)
+
+            # Ensure previous part finished clearing the conveyor before dropping the new part
+            if active_sort_thread is not None and active_sort_thread.is_alive():
+                active_sort_thread.join(timeout=10.0)
 
             self.move_arm(self.solve_ik(cx, cy, cz, 'hover'), 2.0)
             self.move_arm(self.solve_ik(cx, cy, cz, 'grasp'), 1.4)
@@ -391,7 +425,7 @@ class TendingSupervisorNode(Node):
                 y_start = cy
             self.convey_part(part_name, y_start=y_start, y_end=-0.16, steps=16)
             retract_thread.join(timeout=6.0)
-            time.sleep(1.0)
+            time.sleep(0.8)
 
             # 7. CAMERA 2 HOLE-COUNT INSPECTION
             self.set_state('INSPECT_PART')
@@ -401,30 +435,26 @@ class TendingSupervisorNode(Node):
                 verdict = self.latest_insp if self.latest_insp in ('PASS', 'FAIL') else 'FAIL'
             self.get_logger().info(f'  Camera 2 Inspection Decision: {verdict}')
 
-            # 8. SORT: PASS rides to Green Accept Bin; FAIL pushed to Red Reject Bin
-            if verdict == 'PASS':
-                self.set_state('SORT_ACCEPT_BIN')
-                self.convey_part(part_name, y_start=-0.16, y_end=-0.49, steps=16)
-                time.sleep(0.8)
-                dest = 'ACCEPT_BIN'
-                self.accepted_count += 1
-            else:
-                self.set_state('SORT_REJECT_BIN')
-                self.convey_part(part_name, y_start=-0.16, y_end=-0.32, steps=10)
-                self.fire_reject_pusher()
-                dest = 'REJECT_BIN'
-                self.rejected_count += 1
+            # 8. ADVANCE TO REJECTION PUSHER ZONE (Y = -0.32), THEN HAND OFF TO BACKGROUND SORT
+            #    SO ROBOT IMMEDIATELY STARTS PICKING THE NEXT PART!
+            self.set_state('CONVEY_TO_REJECT_ZONE')
+            self.convey_part(part_name, y_start=-0.16, y_end=-0.32, steps=10)
 
-            elapsed = round(time.time() - cycle_start, 2)
-            with open(self.csv_path, 'a', newline='') as f:
-                csv.writer(f).writerow([
-                    self.cycle_id, time.strftime('%Y-%m-%d %H:%M:%S'),
-                    part_name, f'{px:.3f}', f'{py:.3f}', True, verdict, dest, elapsed
-                ])
-            self.get_logger().info(
-                f'Cycle {self.cycle_id} COMPLETE ({elapsed}s) | '
-                f'Accepted: {self.accepted_count}, Rejected: {self.rejected_count}'
+            active_sort_thread = threading.Thread(
+                target=self.complete_sort_and_log,
+                args=(current_cycle, part_name, px, py, verdict, cycle_start),
+                daemon=True
             )
+            active_sort_thread.start()
+
+            if len(self.remaining_parts) > 0:
+                self.get_logger().info(
+                    f'  [PIPELINE] {part_name} reached reject zone -> immediately starting next pick!'
+                )
+
+        # Wait for the final part's background sort & CSV write before finishing
+        if active_sort_thread is not None:
+            active_sort_thread.join(timeout=15.0)
 
         self.move_arm([0.0, 0.0, 0.0, 0.0, 0.0], 1.8)
         self.set_state('ALL_PARTS_COMPLETED')
