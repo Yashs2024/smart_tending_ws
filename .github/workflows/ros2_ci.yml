@@ -1,0 +1,74 @@
+name: ROS 2 Jazzy CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate_workcell:
+    runs-on: ubuntu-latest
+    container:
+      image: ros:jazzy-ros-base
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install URDF/Xacro & Build Tools
+        shell: bash
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ros-jazzy-xacro \
+            liburdfdom-tools \
+            python3-yaml \
+            python3-colcon-common-extensions
+
+      - name: Check Python Syntax Across All Packages
+        shell: bash
+        run: |
+          python3 - << 'PY'
+          import pathlib, py_compile
+          py_files = sorted(pathlib.Path("src").rglob("*.py"))
+          assert py_files, "No Python files found under src/"
+          for f in py_files:
+              py_compile.compile(str(f), doraise=True)
+              print(f"[OK] Python syntax: {f}")
+          PY
+
+      - name: Validate SDF, XML & YAML Files
+        shell: bash
+        run: |
+          python3 - << 'PY'
+          import pathlib, xml.etree.ElementTree as ET, yaml
+          for ext in ("*.sdf", "*.xml"):
+              for f in sorted(pathlib.Path("src").rglob(ext)):
+                  ET.parse(f)
+                  print(f"[OK] XML/SDF: {f}")
+          for f in sorted(pathlib.Path("src").rglob("*.yaml")):
+              with open(f) as fh:
+                  yaml.safe_load(fh)
+              print(f"[OK] YAML: {f}")
+          PY
+
+      - name: Build tending_description & Validate URDF + Meshes
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon build --packages-select tending_description
+          source install/setup.bash
+          xacro src/tending_description/urdf/tending_arm.urdf.xacro > /tmp/tending_arm.urdf
+          check_urdf /tmp/tending_arm.urdf
+          python3 - << 'PY'
+          import os, re
+          with open("/tmp/tending_arm.urdf") as f:
+              urdf = f.read()
+          meshes = set(re.findall(r'package://tending_description/([^"]+)', urdf))
+          assert meshes, "No meshes found in expanded URDF"
+          for rel in sorted(meshes):
+              full = os.path.join("src/tending_description", rel)
+              assert os.path.exists(full), f"Missing mesh file: {full}"
+              print(f"[OK] Mesh exists: {full}")
+          PY

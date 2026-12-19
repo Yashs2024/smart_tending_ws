@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import json
 import math
 import cv2
 import numpy as np
@@ -15,23 +16,37 @@ class DualCameraVisionNode(Node):
         super().__init__('dual_vision_node')
         self.bridge = CvBridge()
 
-        # Camera 1 (Input Tray): (0.08, 0.21, 0.48), HFOV=0.85 rad
+        # Camera 1 (Input Tray): (0.03, 0.20, 0.48), HFOV=0.85 rad
         self.in_cam_x, self.in_cam_y, self.in_cam_z = 0.03, 0.20, 0.48
         self.in_fpx = 320.0 / math.tan(0.85 / 2.0)
-        self.part_top_z = 0.042  # tray (0.010) + part (0.016)
+        self.part_top_z = 0.042
 
         self.input_frame = None
         self.insp_frame = None
 
+        self.telemetry = {
+            'state': 'WAITING_SUPERVISOR',
+            'beacon': 'GREEN',
+            'total': 0,
+            'target': 3,
+            'accepted': 0,
+            'rejected': 0,
+            'yield_pct': 0.0,
+            'avg_cycle_s': 0.0,
+            'interlock': 'OK',
+            'uptime_s': 0.0,
+        }
+
         self.create_subscription(Image, '/input_camera/image_raw', self.input_cb, 10)
         self.create_subscription(Image, '/inspection_camera/image_raw', self.insp_cb, 10)
+        self.create_subscription(String, '/tending/telemetry', self.telemetry_cb, 10)
 
         self.pose_pub = self.create_publisher(PoseStamped, '/tending/input_part_pose', 10)
         self.count_pub = self.create_publisher(Int32, '/tending/input_part_count', 10)
         self.insp_pub = self.create_publisher(String, '/tending/inspection_result', 10)
 
         self.create_timer(0.1, self.process_and_display)
-        self.get_logger().info('Dual-Camera Vision Node ready (Tray-Locked Localization + Hole Inspection)')
+        self.get_logger().info('Dual-Camera Vision + Live OEE Telemetry HUD ready.')
 
     def input_cb(self, msg):
         self.input_frame = self.bridge.imgmsg_to_cv2(msg, desired_encoding='bgr8')
@@ -39,11 +54,16 @@ class DualCameraVisionNode(Node):
     def insp_cb(self, msg):
         self.insp_frame = self.bridge.imgmsg_to_cv2(msg, desired_encoding='bgr8')
 
+    def telemetry_cb(self, msg):
+        try:
+            self.telemetry.update(json.loads(msg.data))
+        except Exception:
+            pass
+
     def process_input_camera(self, frame):
         vis = frame.copy()
         hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
 
-        # 1. Segment the GREEN input tray first so conveyor/arm are 100% excluded
         green_mask = cv2.inRange(hsv, np.array([35, 55, 40]), np.array([90, 255, 255]))
         tray_fill = cv2.morphologyEx(green_mask, cv2.MORPH_CLOSE, np.ones((25, 25), np.uint8))
         t_cnts, _ = cv2.findContours(tray_fill, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -53,13 +73,11 @@ class DualCameraVisionNode(Node):
             tray_cnt = max(t_cnts, key=cv2.contourArea)
             if cv2.contourArea(tray_cnt) > 10000:
                 tx, ty, tw, th = cv2.boundingRect(tray_cnt)
-                # Shrink slightly inward to avoid tray rim edges
                 pad = 12
                 tray_roi = np.zeros(frame.shape[:2], dtype=np.uint8)
                 cv2.rectangle(tray_roi, (tx + pad, ty + pad), (tx + tw - pad, ty + th - pad), 255, -1)
                 cv2.rectangle(vis, (tx + pad, ty + pad), (tx + tw - pad, ty + th - pad), (0, 255, 255), 1)
 
-                # Anything inside the green tray that is NOT green is a workpiece plate
                 non_green = cv2.bitwise_and(cv2.bitwise_not(green_mask), tray_roi)
                 non_green = cv2.morphologyEx(non_green, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
                 non_green = cv2.morphologyEx(non_green, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
@@ -117,7 +135,6 @@ class DualCameraVisionNode(Node):
         cv2.rectangle(vis, (rx1, ry1), (rx2, ry2), (255, 255, 0), 1)
         roi = gray[ry1:ry2, rx1:rx2]
 
-        # Segment the brighter machined block relative to the conveyor belt's median brightness
         belt_median = int(np.median(roi))
         low_thresh = max(125, min(175, belt_median + 22))
         plate_bin = cv2.inRange(roi, low_thresh, 245)
@@ -159,13 +176,82 @@ class DualCameraVisionNode(Node):
                     cv2.FONT_HERSHEY_SIMPLEX, 0.62, status_col, 2)
         return vis
 
+    def build_telemetry_hud(self, width=1080, height=130):
+        hud = np.full((height, width, 3), (24, 28, 34), dtype=np.uint8)
+        cv2.line(hud, (0, 0), (width, 0), (70, 82, 98), 2)
+
+        t = self.telemetry
+        font = cv2.FONT_HERSHEY_SIMPLEX
+        card_bg = (34, 40, 48)
+        card_border = (62, 72, 86)
+        label_col = (155, 168, 184)
+
+        cards = [
+            (12, 322),    # Card 1: FSM State & CNC Stack Light
+            (334, 578),   # Card 2: Production Counters
+            (590, 830),   # Card 3: Quality Yield & Avg Cycle
+            (842, 1068),  # Card 4: Safety Interlock & Uptime
+        ]
+        for x1, x2 in cards:
+            cv2.rectangle(hud, (x1, 12), (x2, height - 12), card_bg, -1)
+            cv2.rectangle(hud, (x1, 12), (x2, height - 12), card_border, 1)
+
+        # Card 1: FSM State & CNC Beacon
+        beacon = t.get('beacon', 'GREEN')
+        beacon_bgr = (40, 220, 60) if beacon == 'GREEN' else ((0, 195, 255) if beacon == 'AMBER' else (40, 50, 240))
+        cv2.putText(hud, "FSM STATE & CNC STACK LIGHT", (24, 34), font, 0.44, label_col, 1, cv2.LINE_AA)
+        cv2.putText(hud, str(t.get('state', 'INIT'))[:24], (24, 68), font, 0.56, (240, 245, 250), 2, cv2.LINE_AA)
+        cv2.circle(hud, (34, 98), 8, beacon_bgr, -1)
+        cv2.circle(hud, (34, 98), 9, (220, 225, 230), 1)
+        cv2.putText(hud, f"BEACON: {beacon}", (52, 103), font, 0.48, beacon_bgr, 1, cv2.LINE_AA)
+
+        # Card 2: Production Counters
+        tot = int(t.get('total', 0))
+        target = int(t.get('target', 3))
+        acc = int(t.get('accepted', 0))
+        rej = int(t.get('rejected', 0))
+        cv2.putText(hud, "PRODUCTION COUNT", (346, 34), font, 0.44, label_col, 1, cv2.LINE_AA)
+        cv2.putText(hud, f"TOTAL: {tot} / {target}", (346, 68), font, 0.62, (240, 245, 250), 2, cv2.LINE_AA)
+        cv2.putText(hud, f"PASS: {acc}", (346, 103), font, 0.54, (60, 230, 80), 2, cv2.LINE_AA)
+        cv2.putText(hud, f"FAIL: {rej}", (462, 103), font, 0.54, (60, 75, 245), 2, cv2.LINE_AA)
+
+        # Card 3: Yield % & Avg Cycle Time
+        yield_pct = float(t.get('yield_pct', 0.0))
+        avg_c = float(t.get('avg_cycle_s', 0.0))
+        cv2.putText(hud, "QUALITY YIELD & CYCLE TIME", (602, 34), font, 0.44, label_col, 1, cv2.LINE_AA)
+        yield_str = f"YIELD: {yield_pct:.1f}%" if tot > 0 else "YIELD: --.-%"
+        cv2.putText(hud, yield_str, (602, 64), font, 0.56, (240, 245, 250), 2, cv2.LINE_AA)
+        # Mini yield bar
+        bar_x1, bar_x2, bar_y1, bar_y2 = 602, 816, 74, 84
+        cv2.rectangle(hud, (bar_x1, bar_y1), (bar_x2, bar_y2), (55, 62, 72), -1)
+        if tot > 0:
+            fill_w = int((bar_x2 - bar_x1) * max(0.0, min(100.0, yield_pct)) / 100.0)
+            bar_col = (50, 220, 70) if yield_pct >= 66.0 else (0, 185, 255)
+            cv2.rectangle(hud, (bar_x1, bar_y1), (bar_x1 + fill_w, bar_y2), bar_col, -1)
+        avg_str = f"AVG CYCLE: {avg_c:.1f}s" if avg_c > 0 else "AVG CYCLE: --.-s"
+        cv2.putText(hud, avg_str, (602, 107), font, 0.48, (185, 215, 245), 1, cv2.LINE_AA)
+
+        # Card 4: Safety Interlock & Uptime
+        interlock = str(t.get('interlock', 'OK'))
+        il_bgr = (50, 225, 80) if interlock == 'OK' else ((0, 195, 255) if 'ARMED' in interlock else (45, 55, 245))
+        cv2.putText(hud, "SAFETY INTERLOCK", (854, 34), font, 0.44, label_col, 1, cv2.LINE_AA)
+        cv2.rectangle(hud, (854, 46), (1054, 80), il_bgr, -1)
+        txt_col = (15, 20, 25) if interlock != 'FAULT INHIBIT' else (255, 255, 255)
+        cv2.putText(hud, interlock, (866, 69), font, 0.56, txt_col, 2, cv2.LINE_AA)
+        uptime = float(t.get('uptime_s', 0.0))
+        cv2.putText(hud, f"CELL UPTIME: {uptime:.1f}s", (854, 105), font, 0.46, label_col, 1, cv2.LINE_AA)
+
+        return hud
+
     def process_and_display(self):
         if self.input_frame is None or self.insp_frame is None:
             return
         v1 = self.process_input_camera(self.input_frame)
         v2 = self.process_inspection_camera(self.insp_frame)
-        combined = np.hstack([cv2.resize(v1, (540, 405)), cv2.resize(v2, (540, 405))])
-        cv2.imshow("Smart Tending Cell - Dual Camera Vision", combined)
+        cams = np.hstack([cv2.resize(v1, (540, 405)), cv2.resize(v2, (540, 405))])
+        hud = self.build_telemetry_hud(width=1080, height=130)
+        dashboard = np.vstack([cams, hud])
+        cv2.imshow("Smart Tending Cell - Dual Camera Vision & OEE HUD", dashboard)
         cv2.waitKey(1)
 
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import csv
+import json
 import math
 import os
 import re
@@ -26,11 +27,15 @@ class TendingSupervisorNode(Node):
         )
         self.arm_joints = ['joint_1', 'joint_2', 'joint_3', 'joint_4', 'joint_5']
 
-        # Publishers: Reject Pusher, Parallel Gripper, Fixture Clock, Telemetry, DetachableJoint
+        # Publishers: Reject Pusher, Parallel Gripper, Fixture Clock, CNC Stack Light, Telemetry
         self.reject_pub = self.create_publisher(Float64, '/reject_pusher/cmd_pos', 10)
         self.gripper_pub = self.create_publisher(Float64, '/gripper/cmd_pos', 10)
         self.timer_pub = self.create_publisher(Float64, '/fixture_timer/cmd_pos', 10)
+        self.beacon_green_pub = self.create_publisher(Float64, '/cnc_beacon/green', 10)
+        self.beacon_amber_pub = self.create_publisher(Float64, '/cnc_beacon/amber', 10)
+        self.beacon_red_pub = self.create_publisher(Float64, '/cnc_beacon/red', 10)
         self.state_pub = self.create_publisher(String, '/tending/state', 10)
+        self.telemetry_pub = self.create_publisher(String, '/tending/telemetry', 10)
 
         self.part_names = ['part_good_1', 'part_defect_1', 'part_good_2']
         self.attach_pubs = {
@@ -81,8 +86,15 @@ class TendingSupervisorNode(Node):
         self.cycle_id = 0
         self.accepted_count = 0
         self.rejected_count = 0
+        self.cycle_times = []
+        self.current_state = 'INITIALIZE'
+        self.current_beacon = 'GREEN'
+        self.start_time = time.time()
 
-        self.get_logger().info('Smart Tending Supervisor ready (Pipelined Parallel Pick + Direct CNC Flow).')
+        # Publish OEE telemetry & keep stack light latched at 2 Hz
+        self.create_timer(0.5, self.publish_telemetry_and_beacon)
+
+        self.get_logger().info('Smart Tending Supervisor ready (Live CNC Beacon + OEE Telemetry + Pipelined Pick).')
         threading.Thread(target=self.run_state_machine, daemon=True).start()
 
     def pose_cb(self, msg):
@@ -96,20 +108,76 @@ class TendingSupervisorNode(Node):
 
     def inject_fault_cb(self, req, resp):
         self.fault_injected = req.data
+        self.publish_telemetry_and_beacon()
         resp.success = True
         resp.message = f'Interlock fault injection set to {self.fault_injected}'
         return resp
 
     def reset_fault_cb(self, req, resp):
         self.fault_injected = False
+        self.publish_telemetry_and_beacon()
         resp.success = True
         resp.message = 'Fault cleared via deliberate operator reset'
         return resp
 
+    def apply_beacon(self, color):
+        self.current_beacon = color
+        g, a, r = Float64(), Float64(), Float64()
+        g.data = 0.038 if color == 'GREEN' else 0.0
+        a.data = 0.055 if color == 'AMBER' else 0.0
+        r.data = 0.072 if color == 'RED' else 0.0
+        self.beacon_green_pub.publish(g)
+        self.beacon_amber_pub.publish(a)
+        self.beacon_red_pub.publish(r)
+
+    def publish_telemetry_and_beacon(self):
+        with self.log_lock:
+            acc = self.accepted_count
+            rej = self.rejected_count
+            tot = acc + rej
+            yield_pct = (100.0 * acc / tot) if tot > 0 else 0.0
+            avg_cycle = (sum(self.cycle_times) / len(self.cycle_times)) if self.cycle_times else 0.0
+            state = self.current_state
+            beacon = self.current_beacon
+
+        if 'FAULT' in state:
+            interlock = 'FAULT INHIBIT'
+        elif self.fault_injected:
+            interlock = 'FAULT ARMED'
+        else:
+            interlock = 'OK'
+
+        payload = {
+            'state': state,
+            'beacon': beacon,
+            'total': tot,
+            'target': len(self.part_names),
+            'accepted': acc,
+            'rejected': rej,
+            'yield_pct': round(yield_pct, 1),
+            'avg_cycle_s': round(avg_cycle, 1),
+            'interlock': interlock,
+            'uptime_s': round(time.time() - self.start_time, 1),
+        }
+        msg = String()
+        msg.data = json.dumps(payload)
+        self.telemetry_pub.publish(msg)
+        self.apply_beacon(beacon)
+
     def set_state(self, name):
+        with self.log_lock:
+            self.current_state = name
+        if 'FAULT' in name:
+            self.apply_beacon('RED')
+        elif name == 'PROCESS_TIMED_5S':
+            self.apply_beacon('AMBER')
+        else:
+            self.apply_beacon('GREEN')
+
         msg = String()
         msg.data = name
         self.state_pub.publish(msg)
+        self.publish_telemetry_and_beacon()
         self.get_logger().info(f'[STATE] {name}')
 
     def ensure_arm_controller_active(self):
@@ -271,6 +339,7 @@ class TendingSupervisorNode(Node):
 
         elapsed = round(time.time() - cycle_start, 2)
         with self.log_lock:
+            self.cycle_times.append(elapsed)
             with open(self.csv_path, 'a', newline='') as f:
                 csv.writer(f).writerow([
                     cycle_num, time.strftime('%Y-%m-%d %H:%M:%S'),
@@ -280,13 +349,13 @@ class TendingSupervisorNode(Node):
                 f'Cycle {cycle_num} COMPLETE ({elapsed}s) | '
                 f'Accepted: {self.accepted_count}, Rejected: {self.rejected_count}'
             )
+        self.publish_telemetry_and_beacon()
 
     def run_state_machine(self):
         time.sleep(2.5)
         self.set_state('INITIALIZE')
         self.ensure_arm_controller_active()
 
-        # Ensure all DetachableJoints start detached BEFORE moving the arm
         for _ in range(2):
             for p in self.part_names:
                 self.detach_pubs[p].publish(Empty())
@@ -334,7 +403,6 @@ class TendingSupervisorNode(Node):
                 self.attach_part(part_name)
                 self.move_arm(self.solve_ik(px, py, pz, 'hover'), 1.2)
 
-                # Move directly over the CNC fixture (already clear of Camera 1)
                 self.set_state('VERIFY_PICK_CAM1')
                 self.move_arm(self.solve_ik(fx, fy, fz, 'hover'), 1.8)
                 time.sleep(0.45)
@@ -366,13 +434,14 @@ class TendingSupervisorNode(Node):
             self.move_gripper(0.020, 0.5)
             self.move_arm(self.solve_ik(fx, fy, fz, 'hover'), 1.2)
 
-            # 3. INTERLOCK VERIFICATION
+            # 3. INTERLOCK VERIFICATION (Red Beacon if fault injected)
             self.set_state('VERIFY_INTERLOCKS')
-            while self.fault_injected and rclpy.ok():
+            if self.fault_injected:
                 self.set_state('FAULT_INHIBIT_WAIT_RESET')
-                time.sleep(0.5)
+                while self.fault_injected and rclpy.ok():
+                    time.sleep(0.4)
 
-            # 4. TIMED CNC PROCESSING CYCLE (5 SECONDS WITH LIVE GAZEBO CLOCK)
+            # 4. TIMED CNC PROCESSING CYCLE (5 SECONDS WITH LIVE CLOCK + AMBER BEACON)
             self.set_state('PROCESS_TIMED_5S')
             steps = 50
             for step in range(steps + 1):
@@ -399,14 +468,12 @@ class TendingSupervisorNode(Node):
             self.attach_part(part_name)
             self.move_arm(self.solve_ik(ux, uy, uz, 'hover'), 1.2)
 
-            # Ensure previous part finished clearing the conveyor before dropping the new part
             if active_sort_thread is not None and active_sort_thread.is_alive():
                 active_sort_thread.join(timeout=10.0)
 
             self.move_arm(self.solve_ik(cx, cy, cz, 'hover'), 2.0)
             self.move_arm(self.solve_ik(cx, cy, cz, 'grasp'), 1.4)
 
-            # Release on conveyor -> lift arm asynchronously -> start conveyor in 1.0s
             self.detach_part(part_name)
             release_time = time.time()
             self.move_gripper(0.022, 0.35)
@@ -435,8 +502,7 @@ class TendingSupervisorNode(Node):
                 verdict = self.latest_insp if self.latest_insp in ('PASS', 'FAIL') else 'FAIL'
             self.get_logger().info(f'  Camera 2 Inspection Decision: {verdict}')
 
-            # 8. ADVANCE TO REJECTION PUSHER ZONE (Y = -0.32), THEN HAND OFF TO BACKGROUND SORT
-            #    SO ROBOT IMMEDIATELY STARTS PICKING THE NEXT PART!
+            # 8. ADVANCE TO REJECT PUSHER ZONE (Y = -0.32), THEN HAND OFF TO BACKGROUND SORT
             self.set_state('CONVEY_TO_REJECT_ZONE')
             self.convey_part(part_name, y_start=-0.16, y_end=-0.32, steps=10)
 
@@ -452,7 +518,6 @@ class TendingSupervisorNode(Node):
                     f'  [PIPELINE] {part_name} reached reject zone -> immediately starting next pick!'
                 )
 
-        # Wait for the final part's background sort & CSV write before finishing
         if active_sort_thread is not None:
             active_sort_thread.join(timeout=15.0)
 
