@@ -32,11 +32,13 @@ Manual machine tending and post-process quality screening expose operators to re
 > **Media Setup:** Upload your screenshots and recording into `docs/media/` (or drag and drop them directly into GitHub's web editor), then uncomment the image tags below.
 
 ### Full Cycle Demo Video
-*Placeholder — drag and drop your `.mp4` / `.gif` demo recording here in GitHub's editor, or link a YouTube/Drive recording.*
 
-<!-- Uncomment after uploading docs/media/demo_thumbnail.png:
-[![Smart Tending Cell Demo](docs/media/demo_thumbnail.png)](https://github.com/Yashs2024/smart_tending_ws)
--->
+
+https://github.com/user-attachments/assets/8b911aed-8add-492c-8c69-88da303ea562
+
+
+
+
 
 ### Workcell & Vision Gallery
 
