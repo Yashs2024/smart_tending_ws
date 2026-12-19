@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.8)
 project(tending_description)
 find_package(ament_cmake REQUIRED)
-install(DIRECTORY urdf meshes worlds config launch DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY urdf meshes worlds config DESTINATION share/${PROJECT_NAME})
 ament_package()
